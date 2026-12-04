@@ -86,6 +86,10 @@ button{font-family:inherit}
 /* panels */
 #panelWrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#0005}
 #panel{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;padding:16px 18px;position:relative}
+#panel .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:-2px 34px 8px 0}#panel .tab{font:600 13px inherit;font-family:inherit;border:2px solid #1b1b1f;background:#fff;border-radius:9px;padding:4px 9px;cursor:pointer}#panel .tab kbd{font:inherit;opacity:.45;margin-left:2px}#panel .tab.on{background:#1b1b1f;color:#f6f4ef}
+#panel .road{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;margin:2px 0 4px}#panel .road i{color:#9a968d;font-style:normal}#panel .road .st{padding:2px 8px;border-radius:99px;background:#efeadf;color:#8a867d}#panel .road .st.done{background:#dcebd2;color:#3f6b2e}#panel .road .st.cur{background:#ffe9a8;color:#1b1b1f;font-weight:600;outline:2px solid #e0a526}
+#panel .next{font-size:13px;background:#fff8e2;border:1.5px solid #e9d39a;border-radius:10px;padding:6px 10px;margin:2px 0 10px}#panel .next span{color:#66645f}
+.how ol.steps{padding-left:20px}.how ol.steps li{margin:5px 0}
 #panel h2{margin:0 30px 2px 0;font-size:21px;font-weight:600}
 #panel .d{margin:0 0 10px;color:var(--mute);font-size:14px}
 #panel .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:26px;cursor:pointer;line-height:1;color:var(--ink)}
@@ -412,7 +416,10 @@ const TECH={
  horseman:{tier:2,n:'Horsemanship',cost:{food:350,leather:100,gold:25},need:'stable',d:'Riders are 20% faster and tougher'},
  masonry:{tier:2,n:'Masonry',cost:{stone:500,gold:30},need:'lvl1',d:'Walls, gates, towers and outposts are 30% tougher'},
  engineering:{tier:2,n:'Siege engineering',cost:{wood:360,iron:120,gold:30},need:'workshop',d:'Rams and catapults hit 30% harder and are 30% tougher'},
- starsteel:{tier:3,n:'Starsteel arms',cost:{starsteel:60,iron:160,gold:40},need:'smithy',d:'Soldiers hit 25% harder and are 15% tougher. Starsteel comes only from the Heartland'}};
+ starsteel:{tier:3,n:'Starsteel arms',cost:{starsteel:60,iron:160,gold:40},need:'smithy',d:'Soldiers hit 25% harder and are 15% tougher. Starsteel comes only from the Heartland'},
+ ssbolts:{tier:3,n:'Starsteel bolts',cost:{starsteel:30,iron:60,wood:120},need:'smithy',d:'Towers, outposts, ballistas and your Keep shoot 40% harder and further'},
+ ssward:{tier:3,n:'Starsteel-bound stone',cost:{starsteel:40,stone:300,gold:20},need:'lvl1',d:'Your hall, walls, gates and towers take 35% less damage'},
+ ssram:{tier:3,n:'Starsteel rams',cost:{starsteel:25,iron:60,wood:200},need:'workshop',d:'Rams and catapults hit buildings 50% harder and shrug off arrows'}};
 const TIERN=['Banner Camp','Village','Town Hall','Keep'],TIERHOW=['','Build 2 houses and a farm','Upgrade your hall to a Town Hall','Upgrade your hall to a Keep'];
 const BUILD_ORDER=['house','farm','torch','store','infirm','outpost','barracks','smithy','stable','workshop','tower','ballista','palisade','wall','gate','spikes','trap'];
 const HEART_LV=[{n:'Banner Camp',hp:400,cap:3,r:22},{n:'Town Hall',hp:1600,cap:6,r:52,cost:{wood:150,stone:110}},{n:'Keep',hp:4200,cap:10,r:68,cost:{stone:380,iron:80,gold:30},need:'smithy'}];
@@ -434,9 +441,9 @@ const UD={
  11:{hp:14,dmg:0,spd:7.5,reach:0,cd:9},
  12:{hp:60,dmg:0,spd:9,reach:0,cd:9},
  13:{hp:34,dmg:2,spd:8.4,reach:1.6,cd:1},
- 14:{hp:72,dmg:5,spd:10.5,reach:18,cd:1.3,ranged:1},
- 15:{hp:420,dmg:70,spd:3.2,reach:2.4,cd:2.4,bld:2,siege:1},
- 16:{hp:180,dmg:55,spd:2.8,reach:34,cd:5.5,bld:1,siege:1,ranged:1},
+ 14:{hp:90,dmg:7,spd:10.5,reach:19,cd:1.05,ranged:1},
+ 15:{hp:1500,dmg:85,spd:3.2,reach:2.4,cd:2.4,bld:2,siege:1},
+ 16:{hp:700,dmg:60,spd:2.8,reach:34,cd:5.5,bld:1,siege:1,ranged:1},
  17:{hp:260,dmg:15,spd:3.4,reach:2.4,cd:1.4,bld:.4},
  18:{hp:80,dmg:3,spd:5.2,reach:1.8,cd:1},19:{hp:70,dmg:2,spd:4.8,reach:1.5,cd:1.5}};
 const ROLES={
@@ -447,7 +454,9 @@ const ROLES={
  knight:{tier:2,k:6,n:'Knight',cost:{iron:16,leather:8},need:'smithy',horse:1,d:'Fast heavy cavalry. Needs a Smithy and a horse'},
  hora:{tier:2,k:14,n:'Horse archer',cost:{wood:14,leather:8},need:'stable',horse:1,d:'Fast mounted bowman. Needs a Stable and a horse'},
  bearer:{tier:2,k:18,n:'Standard bearer',cost:{wood:10,leather:6,gold:4},d:'Carries your banner: soldiers near him hit 15% harder and slowly heal'},
- scout:{tier:1,k:13,n:'Scout',cost:{wood:6,food:10},d:'Quick and quiet. Send them to spy on other kingdoms (Army, V)'}};
+ scout:{tier:1,k:13,n:'Scout',cost:{wood:6,food:10},d:'Quick and quiet. Send them to spy on other kingdoms (Army, V)'},
+ medic:{tier:1,k:19,n:'Field medic',cost:{food:14,leather:4},need:'infirm',d:'Goes where you go and patches up you and your soldiers in the field. Needs an Infirmary'},
+ champion:{tier:3,k:4,n:'Starsteel champion',cost:{iron:12,starsteel:8,gold:4},need:'smithy',d:'A swordsman in starsteel: twice as tough, hits 50% harder. Needs a Smithy'}};
 const ARM=[{n:'No armour',cost:{},hp:1},{n:'Leather',cost:{leather:6},hp:1.35,tier:1},{n:'Mail',cost:{iron:12},hp:1.75,need:'smithy',tier:2},{n:'Plate',cost:{iron:20,gold:2},hp:2.2,need:'steel',tier:3}];
 const BARD=[{n:'Bare',cost:{},hp:0},{n:'Leather barding',cost:{leather:15},hp:45},{n:'Iron barding',cost:{iron:20,leather:5},hp:100,need:'smithy'}];
 const JOBS=['idle','wood','stone','iron','gold','food','farm','hunt','build','star'];
@@ -460,10 +469,20 @@ const NTYPES=['tree','rock','iron','gold','bush','star'];
 const costOk=(stock,c)=>Object.entries(c).every(([k,v])=>(stock[k]||0)>=v);
 const costTxt=c=>Object.entries(c).map(([k,v])=>v+' '+RESN[k]).join(', ')||'free';
 const PACK=30;
-const POPMAX=60;
-const PL_HP=[100,135,175,220];
+const POPMAX=150;
+const PL_HP=[100,135,175,220,280];
 const WPN=[{id:'axe',n:'Axe',dmg:5,cd:.5,reach:2.1,tool:'axe'},{id:'spear',tier:2,n:'Spear',dmg:7,cd:.55,reach:2.9,tool:'spear'},{id:'sword',tier:1,n:'Iron sword',dmg:11,cd:.42,reach:2.1,tool:'sword'},{id:'hammer',tier:3,n:'War hammer',dmg:16,cd:.8,reach:2.2,tool:'hammer'},{id:'bow',tier:1,n:'Bow',dmg:8,cd:.7,reach:24,tool:'bow',ranged:1},{id:'lance',n:'Lance',dmg:6,cd:.65,reach:2.8,tool:'lance'}];
+const PACKS=[30,45,60,80];
 const KIT=[
+ {id:'axe1',n:'Iron axe',cost:{iron:6,wood:6},need:'smithy',tool:'axe',lv:1,d:'Chops 25% faster and takes 2 wood a swing'},
+ {id:'axe2',tier:3,n:'Steel axe',cost:{iron:14,gold:3},need:'smithy',tool:'axe',lv:2,d:'Chops 40% faster, 2 wood a swing'},
+ {id:'pick1',n:'Iron pickaxe',cost:{iron:8,wood:4},need:'smithy',tool:'pick',lv:1,d:'Mines 25% faster and takes 2 stone or ore a swing'},
+ {id:'pick2',tier:3,n:'Steel pickaxe',cost:{iron:16,gold:3},need:'smithy',tool:'pick',lv:2,d:'Mines 40% faster, 2 a swing (even starsteel)'},
+ {id:'axe3',tier:3,n:'Starsteel axe',cost:{starsteel:5,iron:8},need:'smithy',tool:'axe',lv:3,d:'Chops twice as fast, 3 wood a swing'},
+ {id:'pick3',tier:3,n:'Starsteel pickaxe',cost:{starsteel:6,iron:8},need:'smithy',tool:'pick',lv:3,d:'Mines twice as fast, 3 a swing'},
+ {id:'pack1',n:'Bigger pack',cost:{wood:15,food:10},d:'Carry 45 instead of 30',pack:1},
+ {id:'pack2',tier:1,n:'Saddlebags',cost:{leather:12,wood:10},d:'Carry 60',pack:2},
+ {id:'pack3',tier:2,n:'Hauler\'s frame',cost:{leather:20,iron:10},d:'Carry 80',pack:3},
  {id:'spear',n:'Spear',cost:{wood:8,iron:2},d:'Long reach: hit them before they hit you'},
  {id:'sword',n:'Iron sword',cost:{iron:10},need:'smithy',d:'Fast and deadly'},
  {id:'hammer',n:'War hammer',cost:{iron:16,wood:4},need:'smithy',d:'Slow, crushing blows. Great against buildings'},
@@ -473,7 +492,9 @@ const KIT=[
  {id:'shield',tier:2,n:'Shield',cost:{wood:8,iron:4},d:'Hold right mouse to block blows and arrows from the front. Click while blocking to shove'},
  {id:'leather',tier:1,n:'Leather armour',cost:{leather:10},d:'135 health',arm:1},
  {id:'mail',tier:2,n:'Mail armour',cost:{iron:20},need:'smithy',d:'175 health',arm:2},
- {id:'plate',tier:3,n:'Plate armour',cost:{iron:35,gold:6},need:'smithy',d:'220 health. Heavy, but you\'ll stand in any fight',arm:3}];
+ {id:'plate',tier:3,n:'Plate armour',cost:{iron:35,gold:6},need:'smithy',d:'220 health. Heavy, but you\'ll stand in any fight',arm:3},
+ {id:'ssplate',tier:3,n:'Starsteel plate',cost:{starsteel:14,iron:20,gold:6},need:'smithy',d:'280 health, and no slower than mail',arm:4},
+ {id:'ssedge',tier:3,n:'Starsteel edge',cost:{starsteel:10,iron:8,gold:4},need:'smithy',edge:1,d:'All your weapons, arrows and javelins hit 40% harder'}];
 
 /* tougher economy: everything costs more, and stores are limited */
 (function(){const up=(c,m)=>{for(const k in c)c[k]=Math.max(1,Math.round(c[k]*m))};for(const k in BT)up(BT[k].cost,1.4);for(const k in ROLES)up(ROLES[k].cost,1.3);for(const k in SIEGE)up(SIEGE[k].cost,1.25);for(const K of KIT)up(K.cost,1.25);for(const k in UPG)for(const L of UPG[k])if(L&&L.cost)up(L.cost,1.3)})();
@@ -584,8 +605,8 @@ function buildWorldMeshes(rocks){
     for(let i=0;i<9;i++){const a=i/9*6.28,m=new THREE.Mesh(BOX,M(0xb0aa9e));m.scale.set(1.3,4.5,.9);m.position.set(Math.cos(a)*11,2.25,Math.sin(a)*11);m.rotation.y=-a;scene.add(m);const o=new THREE.Mesh(BOX,OUT);o.scale.set(1.45,4.6,1.05);o.position.copy(m.position);o.rotation.y=-a;scene.add(o)}}
   drawMapBase();
 }
-const hidden=new Set();
-function setNodeVis(n,vis){const ref=NREF[n];if(!ref)return;if(!vis===hidden.has(n))return;if(vis)hidden.delete(n);else hidden.add(n);
+const hidden=new Set();let NAV_ON=false;
+function setNodeVis(n,vis){const ref=NREF[n];if(!ref)return;if(!vis===hidden.has(n))return;if(vis)hidden.delete(n);else hidden.add(n);if(NAV_ON)navNode(n,vis);
   for(const p of ref.parts)for(const im of[p.im,p.io]){if(!im)continue;for(let q=0;q<p.per;q++){const idx=ref.j*p.per+q;if(!vis){if(!im.userData.keep)im.userData.keep={};im.getMatrixAt(idx,_m4);im.userData.keep[idx]=_m4.clone();im.setMatrixAt(idx,_zero)}else if(im.userData.keep&&im.userData.keep[idx]){im.setMatrixAt(idx,im.userData.keep[idx]);delete im.userData.keep[idx]}}im.instanceMatrix.needsUpdate=true}}
 function updChunks(cx,cz){const R=VIEW*zoom*1.6+CH;for(const c of CHUNKS)c.g.visible=Math.abs(c.cx-cx)<R&&Math.abs(c.cz-cz)<R*1.2}
 /* minimap base image */
@@ -598,30 +619,46 @@ function drawMapBase(){const g=mapBase.getContext('2d'),img=g.createImageData(MA
     if(BLOCK[gi(x,z)]){const lake=LAKES.some(l=>(l.x-x)**2+(l.z-z)**2<l.r*l.r);if(lake){r=111;g2=159;b=198}else{r=130;g2=126;b=118}}
     img.data[k]=r;img.data[k+1]=g2;img.data[k+2]=b;img.data[k+3]=255}
   g.putImageData(img,0,0)}
-/* ---------- A* on the grid ---------- */
-const AS_G=new Float32Array(GN*GN),AS_F=new Float32Array(GN*GN),AS_P=new Int32Array(GN*GN),AS_V=new Uint32Array(GN*GN);let AS_GEN=1;
+/* ---------- walking grid: 1.5-pace cells, built from the real shapes of buildings, trees and rocks ---------- */
+const NVC=1.5,NVN=Math.ceil(WS*2/NVC),NVA=NVN*NVN;
+const NVS=new Uint8Array(NVA),NVT=new Uint8Array(NVA),NVK=new Uint8Array(NVA),NVO=new Int32Array(NVA);
+const nvx=x=>clamp(Math.floor((x+WS)/NVC),0,NVN-1),nvi=(x,z)=>nvx(z)*NVN+nvx(x),nvC=i=>({x:(i%NVN)*NVC-WS+NVC/2,z:Math.floor(i/NVN)*NVC-WS+NVC/2});
+function navInit(){for(let i=0;i<NVA;i++){const c=nvC(i);NVS[i]=(Math.abs(c.x)>WS-5||Math.abs(c.z)>WS-5||BLOCK[gi(c.x,c.z)]===1)?1:0;NVT[i]=0;NVK[i]=0;NVO[i]=0}
+  for(let n=0;n<NCOUNT;n++)if(NHP[n]>0)navNode(n,true);for(const B of BLDS.values())navBld(B,true)}
+function navNode(n,add){const rr=NSOL[NTYPES[NTP[n]]]*NS[n];if(!rr)return;const R=rr+.35;for(let ix=nvx(NX[n]-R);ix<=nvx(NX[n]+R);ix++)for(let iz=nvx(NZ[n]-R);iz<=nvx(NZ[n]+R);iz++){const i=iz*NVN+ix,c=nvC(i);if((c.x-NX[n])**2+(c.z-NZ[n])**2<R*R){if(add)NVT[i]=Math.min(255,NVT[i]+1);else if(NVT[i])NVT[i]--}}}
+function navBld(B,add){if(typeof bFoot!=='function'||B.type==='torch')return;const f=bFoot(B),c=Math.cos(f.a),s=Math.sin(f.a),e=.25;
+  for(let ix=nvx(B.x-f.hw-e);ix<=nvx(B.x+f.hw+e);ix++)for(let iz=nvx(B.z-f.hd-e);iz<=nvx(B.z+f.hd+e);iz++){const i=iz*NVN+ix,p=nvC(i);const lx=(p.x-B.x)*c-(p.z-B.z)*s,lz=(p.x-B.x)*s+(p.z-B.z)*c;if(Math.abs(lx)>f.w/2+e||Math.abs(lz)>f.d/2+e)continue;
+    if(add){NVK[i]=Math.min(255,NVK[i]+1);NVO[i]=B.id}else if(NVK[i]){NVK[i]--;if(NVO[i]===B.id){NVO[i]=0;if(NVK[i])nearBlds(p.x,p.z,6,o=>{if(o.id!==B.id&&bContains(o,p.x,p.z,e))NVO[i]=o.id})}}}}
+function nvCost(i,team){if(NVS[i]||NVT[i])return -1;if(!NVK[i])return 0;const B=BLDS.get(NVO[i]);if(!B)return 0;if(B.type==='farm'||B.type==='trap'||B.type==='bunker')return 0;
+  if(B.team===team||allied(B.team,team))return B.type==='gate'?0:-1;return 7}
+// kept for older callers
+function cellCost(i,team){if(BLOCK[i])return -1;return 0}
+const AS_G=new Float32Array(NVA),AS_F=new Float32Array(NVA),AS_P=new Int32Array(NVA),AS_V=new Uint32Array(NVA);let AS_GEN=1;
 const HEAP=[];function hpush(i){HEAP.push(i);let k=HEAP.length-1;while(k>0){const p=(k-1)>>1;if(AS_F[HEAP[p]]<=AS_F[i])break;HEAP[k]=HEAP[p];k=p}HEAP[k]=i}
 function hpop(){const top=HEAP[0],last=HEAP.pop();if(HEAP.length){let k=0;const n=HEAP.length;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&AS_F[HEAP[c+1]]<AS_F[HEAP[c]])c++;if(AS_F[HEAP[c]]>=AS_F[last])break;HEAP[k]=HEAP[c];k=c}HEAP[k]=last}return top}
 const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
-function cellCost(i,team){if(BLOCK[i])return -1;const b=BOCC[i];if(!b)return 0;const B=BLDS.get(b);if(!B)return 0;if(B.type==='farm'||B.type==='trap')return 0;if(B.team===team||allied(B.team,team))return B.type==='gate'?0:-1;return 14}
-function findPath(sx,sz,tx,tz,team,maxN=7000){
-  let s=gi(sx,sz),t=gi(tx,tz);if(BLOCK[t]){// nearest open cell to target
-    let best=-1,bd=1e9;for(let r=1;r<6&&best<0;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const ii=(gz(tz)+b)*GN+gx(tx)+a;if(ii>=0&&ii<GN*GN&&!BLOCK[ii]){const d=a*a+b*b;if(d<bd){bd=d;best=ii}}}if(best<0)return null;t=best}
-  AS_GEN++;HEAP.length=0;const tx0=t%GN,tz0=Math.floor(t/GN);const h=i=>{const dx=Math.abs(i%GN-tx0),dz=Math.abs(Math.floor(i/GN)-tz0);return Math.max(dx,dz)+.414*Math.min(dx,dz)};
+let PATHFAIL=null;
+function findPath(sx,sz,tx,tz,team,maxN=16000){PATHFAIL=null;
+  let s=nvi(sx,sz),t=nvi(tx,tz);if(nvCost(t,team)<0){// the goal itself is solid (a tree, a wall): aim for the nearest open cell to it
+    let best=-1,bd=1e9;const cx=nvx(tx),cz=nvx(tz);for(let r=1;r<9&&best<0;r++)for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;const ix=cx+a,iz=cz+b;if(ix<0||iz<0||ix>=NVN||iz>=NVN)continue;const ii=iz*NVN+ix;if(nvCost(ii,team)===0){const d=a*a+b*b;if(d<bd){bd=d;best=ii}}}if(best<0)return null;t=best}
+  AS_GEN++;HEAP.length=0;const tx0=t%NVN,tz0=Math.floor(t/NVN);const h=i=>{const dx=Math.abs(i%NVN-tx0),dz=Math.abs(Math.floor(i/NVN)-tz0);return Math.max(dx,dz)+.414*Math.min(dx,dz)};
   AS_G[s]=0;AS_F[s]=h(s);AS_P[s]=-1;AS_V[s]=AS_GEN;hpush(s);let n=0,bestI=s,bestH=AS_F[s];
   while(HEAP.length&&n<maxN){const c=hpop();n++;if(c===t){bestI=t;break}const hc=h(c);if(hc<bestH){bestH=hc;bestI=c}
-    const cx=c%GN,cz=Math.floor(c/GN);for(const [dx,dz,w] of NB){const nx=cx+dx,nz=cz+dz;if(nx<0||nz<0||nx>=GN||nz>=GN)continue;const ni=nz*GN+nx;const cc=cellCost(ni,team);if(cc<0)continue;
-      if(dx&&dz&&(BLOCK[cz*GN+nx]||BLOCK[nz*GN+cx]))continue;const g=AS_G[c]+w+cc;if(AS_V[ni]===AS_GEN&&g>=AS_G[ni])continue;AS_V[ni]=AS_GEN;AS_G[ni]=g;AS_P[ni]=c;AS_F[ni]=g+h(ni)*1.1;hpush(ni)}}
-  const out=[];let c=bestI,guard=0;while(c!==s&&c>=0&&guard++<4000){out.push(cellC(c));c=AS_P[c]}out.reverse();
-  // string-pull: drop points visible in a straight line
-  const sm=[];let from={x:sx,z:sz},k=0;while(k<out.length){let far=k;for(let j=Math.min(out.length-1,k+14);j>k;j--)if(lineFree(from.x,from.z,out[j].x,out[j].z,team)){far=j;break}sm.push(out[far]);from=out[far];k=far+1}
+    const cx=c%NVN,cz=Math.floor(c/NVN);for(const [dx,dz,w] of NB){const nx=cx+dx,nz=cz+dz;if(nx<0||nz<0||nx>=NVN||nz>=NVN)continue;const ni=nz*NVN+nx;const cc=nvCost(ni,team);if(cc<0)continue;
+      // no squeezing diagonally between two solid corners
+      if(dx&&dz&&(nvCost(cz*NVN+nx,team)<0||nvCost(nz*NVN+cx,team)<0))continue;const g=AS_G[c]+w+cc;if(AS_V[ni]===AS_GEN&&g>=AS_G[ni])continue;AS_V[ni]=AS_GEN;AS_G[ni]=g;AS_P[ni]=c;AS_F[ni]=g+h(ni)*1.35;hpush(ni)}}
+  if(bestI!==t)PATHFAIL={x:tx,z:tz,n};
+  const out=[];let c=bestI,guard=0;while(c!==s&&c>=0&&guard++<20000){out.push(nvC(c));c=AS_P[c]}out.reverse();
+  // string-pull: skip ahead to the furthest point we can walk to in a straight line
+  const sm=[];let from={x:sx,z:sz},k=0;while(k<out.length){let far=k;for(let j=Math.min(out.length-1,k+40);j>k;j--)if(lineFree(from.x,from.z,out[j].x,out[j].z,team)){far=j;break}sm.push(out[far]);from=out[far];k=far+1}
   if(bestI===t)sm.push({x:tx,z:tz});return sm}
-function lineFree(x0,z0,x1,z1,team){const d=Math.hypot(x1-x0,z1-z0),n=Math.ceil(d/(GC*.5));for(let i=1;i<=n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;const c=cellCost(gi(x,z),team);if(c!==0)return false}return true}
+function lineFree(x0,z0,x1,z1,team){const d=Math.hypot(x1-x0,z1-z0);if(d<.01)return true;const n=Math.ceil(d/(NVC*.4)),px=-(z1-z0)/d*.35,pz=(x1-x0)/d*.35;
+  for(let i=1;i<=n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;if(nvCost(nvi(x,z),team)!==0||nvCost(nvi(x+px,z+pz),team)!==0||nvCost(nvi(x-px,z-pz),team)!==0)return false}return true}
 
 /* ---------- shared match state ---------- */
 let MATCH=null,IS_HOST=false,MYPEER='me',MYTEAM=0;
 let TEAMS=[];const BLDS=new Map(),UNITS=new Map(),PLAYERS=new Map();
-let nextB=1,nextU=1,TIME=0,SUDDEN=false,OVER=null,DIP=[],PROPS=[];
+let nextB=1,nextU=1,TIME=0,OVER=null,DIP=[],PROPS=[];
 const EVQ=[];const ev=e=>{EVQ.push(e);if(IS_HOST)applyEv(e,true)};
 const allied=(a,b)=>a===b||(a<8&&b<8&&DIP[a]&&DIP[a][b]>0);
 const hostile=(a,b)=>{if(a===9||b===9||a==null||b==null)return false;if(a===8||b===8)return a!==b;return !allied(a,b)};
@@ -639,13 +676,25 @@ const ENTERABLE=['heart','house','store','barracks','smithy','stable','tower','w
 function bCells(B,cb){const f=bFoot(B);for(let ix=gx(B.x-f.hw+.5);ix<=gx(B.x+f.hw-.5);ix++)for(let iz=gz(B.z-f.hd+.5);iz<=gz(B.z+f.hd-.5);iz++)cb(iz*GN+ix)}
 function bgIdx(B,add){const f=bFoot(B);for(let i=Math.floor((B.x-f.hw)/BGC);i<=Math.floor((B.x+f.hw)/BGC);i++)for(let j=Math.floor((B.z-f.hd)/BGC);j<=Math.floor((B.z+f.hd)/BGC);j++){const k=bgk(i,j);let a=BG.get(k);if(add){if(!a)BG.set(k,a=[]);if(!a.includes(B.id))a.push(B.id)}else if(a){const q=a.indexOf(B.id);if(q>=0)a.splice(q,1)}}}
 function nearBlds(x,z,r,cb){const seen=new Set();for(let i=Math.floor((x-r)/BGC);i<=Math.floor((x+r)/BGC);i++)for(let j=Math.floor((z-r)/BGC);j<=Math.floor((z+r)/BGC);j++){const a=BG.get(bgk(i,j));if(a)for(const id of a){if(seen.has(id))continue;seen.add(id);const B=BLDS.get(id);if(B)cb(B)}}}
-function addBld(B){BLDS.set(B.id,B);bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);if(typeof bldMesh==='function')bldMesh(B)}
-function remBld(id){const B=BLDS.get(id);if(!B)return;bCells(B,i=>{if(BOCC[i]===id)BOCC[i]=0});bgIdx(B,false);BLDS.delete(id);if(typeof bldUnmesh==='function')bldUnmesh(B)}
-function reBld(B){bCells(B,i=>{if(BOCC[i]===B.id)BOCC[i]=0});bgIdx(B,false);}
+function addBld(B){BLDS.set(B.id,B);bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);if(NAV_ON)navBld(B,true);if(typeof bldMesh==='function')bldMesh(B)}
+function remBld(id){const B=BLDS.get(id);if(!B)return;bCells(B,i=>{if(BOCC[i]===id)BOCC[i]=0});bgIdx(B,false);if(NAV_ON)navBld(B,false);BLDS.delete(id);if(typeof bldUnmesh==='function')bldUnmesh(B)}
+function reBld(B){bCells(B,i=>{if(BOCC[i]===B.id)BOCC[i]=0});bgIdx(B,false);if(NAV_ON)navBld(B,false)}
 const MASON=['palisade','wall','gate','tower','outpost','spikes','ballista'];
 const bMax=B=>(B.type==='heart'?HEART_LV[B.lvl||0].hp:B.lvl&&UPG[B.type]?UPG[B.type][B.lvl-1].hp:BT[B.type].hp)*(MASON.includes(B.type)&&TEAMS[B.team]&&TEAMS[B.team].tech&&TEAMS[B.team].tech.masonry?1.3:1);
 const BW={torch:1,infirm:30,heart:60,house:16,store:20,farm:10,barracks:36,smithy:32,stable:28,tower:26,palisade:4,wall:8,gate:12,spikes:3,outpost:22,workshop:34,ballista:20,trap:2};
 const terrR=B=>!B?0:B.type==='heart'?HEART_LV[B.lvl||0].r:B.type==='outpost'&&B.prog>=1?30:0;
+/* ---------- the border wall: one purchase lays an eight-sided ring just inside your land, with a gate on each side ---------- */
+function ringK(H){const r=HEART_LV[H.lvl||0].r;return Math.max(2,Math.floor((r-1.5)/1.0824/7.243))}
+function ringPlan(team,type){const H=heartOf(team);if(!H)return[];const k=ringK(H),a=7.243*k,out=[];
+  for(let j=0;j<8;j++){const ph=j*Math.PI/4,cx=H.x+Math.cos(ph)*a,cz=H.z+Math.sin(ph)*a,tx=-Math.sin(ph),tz=Math.cos(ph);const rot=((-j-2)%8+8)%8;
+    for(let i=0;i<k;i++){const o=-k*3+3+6*i;out.push({x:+(cx+tx*o).toFixed(2),z:+(cz+tz*o).toFixed(2),rot,type:j%2===0&&i===Math.floor(k/2)?'gate':type})}}return out}
+function ringCost(team,type){const P=ringPlan(team,type);const c={};let n=0;for(const s of P){if(ringSegAt(team,s))continue;n++;for(const[k,v]of Object.entries(BT[s.type].cost))c[k]=(c[k]||0)+v}return{c,n,P}}
+function ringSegAt(team,s){let hit=null;nearBlds(s.x,s.z,4,B=>{if(!hit&&B.team===team&&B.ring&&Math.hypot(B.x-s.x,B.z-s.z)<.6)hit=B});return hit}
+function ringSegs(team){return[...BLDS.values()].filter(B=>B.team===team&&B.ring)}
+function buildRing(t,type,T){const{P}=ringCost(t,type);let placed=0,blocked=0;
+  for(const s of P){if(ringSegAt(t,s))continue;const r=canPlace(t,s.type,s.x,s.z,s.rot);if(!r.ok){blocked++;continue}const B=makeBld(s.type,t,s.x,s.z,s.rot,0);B.ring=1;B.unpaid={...BT[s.type].cost};placed++}
+  T.ring={type,k:ringK(heartOf(t))};return{placed,blocked}}
+function anyTerr(x,z){for(const B of BLDS.values()){if(B.team>=8)continue;const r=terrR(B);if(r&&(x-B.x)**2+(z-B.z)**2<r*r)return true}return false}
 function inTerr(team,x,z,ign){let ok=false;for(const B of BLDS.values())if(B.team===team&&B.id!==ign&&(x-B.x)**2+(z-B.z)**2<terrR(B)**2){ok=true;break}return ok}
 const heartOf=t=>TEAMS[t]&&TEAMS[t].heart?BLDS.get(TEAMS[t].heart):null;
 const hasB=(t,type)=>{for(const B of BLDS.values())if(B.team===t&&B.type===type&&B.prog>=1)return true;return false};
@@ -683,18 +732,19 @@ const tTeam=(ref,o)=>ref.t==='p'?o.team:o.team;
 /* movement + collision */
 function collide(e,r,team){
   nearNodes(e.x,e.z,3,n=>{if(NHP[n]<=0)return;const rr=NSOL[NTYPES[NTP[n]]]*NS[n];if(!rr)return;const dx=e.x-NX[n],dz=e.z-NZ[n],q=dx*dx+dz*dz,m=rr+r;if(q<m*m&&q>1e-6){const d=Math.sqrt(q);e.x=NX[n]+dx/d*m;e.z=NZ[n]+dz/d*m}});
-  e.blockB=0;nearBlds(e.x,e.z,r+8,B=>{if(B.type==='farm'||B.type==='trap'||B.type==='bunker'||(B.prog<.05&&!B.lvl)||B.id===e.in)return;if(B.type==='gate'&&(team===B.team||allied(team,B.team)))return;
+  e.blockB=0;nearBlds(e.x,e.z,r+8,B=>{if(B.type==='farm'||B.type==='trap'||B.type==='torch'||B.type==='bunker'||(B.prog<.05&&!B.lvl)||B.id===e.in)return;if(B.type==='gate'&&(team===B.team||allied(team,B.team)))return;
     const f=bFoot(B),c=Math.cos(B.a=f.a),s=Math.sin(f.a);let lx=(e.x-B.x)*c-(e.z-B.z)*s,lz=(e.x-B.x)*s+(e.z-B.z)*c;const hw=f.w/2+r,hd=f.d/2+r;
     if(Math.abs(lx)<hw&&Math.abs(lz)<hd){const px=hw-Math.abs(lx),pz=hd-Math.abs(lz);if(px<pz)lx=Math.sign(lx||1)*hw;else lz=Math.sign(lz||1)*hd;e.x=B.x+lx*c+lz*s;e.z=B.z-lx*s+lz*c;if(team!=null&&hostile(team,B.team))e.blockB=B.id}})}
 function moveEnt(e,dx,dz,r,team){const ox=e.x,oz=e.z;let nx=ox+dx,nz=oz+dz;
   if(isBlocked(nx,nz)){if(!isBlocked(nx,oz))nz=oz;else if(!isBlocked(ox,nz))nx=ox;else{nx=ox;nz=oz}}
   e.x=nx;e.z=nz;collide(e,r,team);if(isBlocked(e.x,e.z)){e.x=ox;e.z=oz}}
-let pathBudget=0;
+let pathBudget=0,PATHMS=0;
 function goTo(u,x,z,sp,dt,arrive=1){if(u.slowT>TIME)sp*=.45;const dx=x-u.x,dz=z-u.z,d=Math.hypot(dx,dz);if(d<arrive){u.spd=0;return true}
   let tx=x,tz=z;
-  if(d>14||(u.stuck>0&&d>3)){const tol=Math.max(6,d*.3);if(!u.goal||Math.abs(u.goal.x-x)>tol||Math.abs(u.goal.z-z)>tol){u.goal={x,z};u.path=null;u.pi=0;u.pathAsk=1}
-    if(u.pathAsk&&pathBudget>0&&TIME>=(u.pathNext||0)){u.pathAsk=0;u.pathNext=TIME+1.5;if(lineFree(u.x,u.z,x,z,u.team))u.path=null;else{pathBudget--;u.path=findPath(u.x,u.z,x,z,u.team,d>120?5000:2500)}}
-    if(u.path&&u.pi<u.path.length){const p=u.path[u.pi];if(Math.hypot(p.x-u.x,p.z-u.z)<2.5)u.pi++;else{tx=p.x;tz=p.z}}}
+  if(d>arrive+1.5){const tol=Math.max(2.5,d*.25);if(!u.goal||Math.abs(u.goal.x-x)>tol||Math.abs(u.goal.z-z)>tol){u.goal={x,z};u.path=null;u.pi=0;u.pathAsk=1}
+    if(u.pathAsk&&pathBudget>0&&PATHMS<3.5&&TIME>=(u.pathNext||0)){u.pathAsk=0;u.pathNext=TIME+1.2;if(lineFree(u.x,u.z,x,z,u.team))u.path=null;else{pathBudget--;const t0=performance.now();u.path=findPath(u.x,u.z,x,z,u.team,clamp(Math.round(d*70),2500,22000));u.pi=0;PATHMS+=performance.now()-t0;u.pathFail=!!PATHFAIL;if(PATHFAIL)u.pathNext=TIME+3.5;
+        if(PATHFAIL&&u.k===1){const T=TEAMS[u.team];if(T&&!T.bot&&TIME-(T.noGateT||-99)>90&&inTerr(u.team,x,z)){T.noGateT=TIME;ev({k:'nogate',t:u.team})}}}}
+    if(u.path&&u.pi<u.path.length){const p=u.path[u.pi];if(Math.hypot(p.x-u.x,p.z-u.z)<1.1)u.pi++;else{tx=p.x;tz=p.z}}}
   if(u.det&&TIME<u.det.t){tx=u.det.x;tz=u.det.z}
   const ex=tx-u.x,ez=tz-u.z,ed=Math.hypot(ex,ez)||1;moveEnt(u,ex/ed*sp*dt,ez/ed*sp*dt,u.k===6||u.k===12||u.k===10||isSiege(u.k)?.9:.5,u.team);
   u.face=lerpA(u.face,Math.atan2(ex,ez),Math.min(1,dt*9));u.spd=sp;
@@ -703,7 +753,7 @@ function goTo(u,x,z,sp,dt,arrive=1){if(u.slowT>TIME)sp*=.45;const dx=x-u.x,dz=z-
     const side=u.stuck%2?1:-1,nx=-ez/ed*side,nz=ex/ed*side;let px=u.x+nx*4-ex/ed,pz=u.z+nz*4-ez/ed;if(isBlocked(px,pz)){px=u.x-nx*4-ex/ed;pz=u.z-nz*4-ez/ed}u.det={x:px,z:pz,t:TIME+.8+Math.min(1.2,u.stuck*.3)};if(u.stuck>6){u.stuck=0;u.det=null}}else{u.stuck=0}u.stT=0;u.lpx=u.x;u.lpz=u.z}
   return false}
 /* ---------- damage ---------- */
-function dmgUnit(u,d,byTeam,byRef){if(u.dead)return;u.hp-=d;u.hitT=.25;u.dirty=1;u.lastBy=byRef;u.lastHit=TIME;if(byTeam!=null&&u.k===1)u.fl=4;
+function dmgUnit(u,d,byTeam,byRef){if(u.dead)return;if(isSiege(u.k)){const sb=byRef&&byRef.t==='b'&&BLDS.get(byRef.id),su=byRef&&byRef.t==='u'&&UNITS.get(byRef.id);if(!((sb&&sb.type==='ballista')||(su&&isSiege(su.k))))d*=techOf(u.team).ssram?.3:.5}if(u.champ)d*=.8;u.hp-=d;u.hitT=.25;u.dirty=1;u.lastBy=byRef;u.lastHit=TIME;if(byTeam!=null&&u.k===1)u.fl=4;
   if(u.hp<=0)killUnit(u,byTeam,byRef)}
 function killUnit(u,byTeam,byRef){if(u.k===13&&u.held){ev({k:'msg',t:u.team,s:'Your scout was killed before he could get home. What he saw is lost.',c:'bad'});u.held=null}if(u.driver){dmgPlayer(u.driver,25,byTeam);ev({k:'drive',p:u.driver,id:0});u.driver=null}if(u.k===17&&byTeam!=null&&byTeam<8&&TEAMS[byTeam]){TEAMS[byTeam].stock.starsteel+=3;ev({k:'msg',t:byTeam,s:'A stone guardian falls. Its heart was starsteel: +3.',c:'gold'})}u.dead=1;u.hp=0;UNITS.delete(u.id);ev({k:'rm',id:u.id,f:1,x:Math.round(u.x*10)/10,z:Math.round(u.z*10)/10});
   if(u.team<8&&TEAMS[u.team]){TEAMS[u.team].lost++;if(u.k>=2&&u.k<=6||u.k===13||u.k===14)ev({k:'msg',t:u.team,s:u.k===13?'One of your scouts was caught and killed.':`A ${KN[u.k].toLowerCase()} of yours has fallen.`,c:'bad',q:u.k===13?0:1})}
@@ -711,7 +761,7 @@ function killUnit(u,byTeam,byRef){if(u.k===13&&u.held){ev({k:'msg',t:u.team,s:'Y
   if(u.k===11&&byRef){const h=byRef.t==='u'?UNITS.get(byRef.id):null;if(h){h.carry.food=(h.carry.food||0)+7;h.carry.leather=(h.carry.leather||0)+4}else if(byRef.t==='p')ev({k:'loot',p:byRef.p,r:{food:7,leather:4}})}
   if(u.k===0&&u.team<8)TEAMS[u.team].lordT=TIME+30}
 function dmgPlayer(peer,d,byTeam,sx,sz,arw){const e={k:'hurt',p:peer,d:Math.round(d*10)/10,t:byTeam};if(sx!=null){e.x=r1(sx);e.z=r1(sz)}if(arw)e.a=1;ev(e)}
-function dmgBld(B,d,byTeam){if(!B||B.hp<=0)return;if(byTeam===8&&B.type==='heart'){d=Math.min(d,Math.max(0,B.hp-B.max*.25))*.5}B.hp-=d;B.lastHit=TIME;B.dirty=1;if(B.team<8&&TEAMS[B.team]&&TIME-(B.alarm||-99)>25){B.alarm=TIME;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is under attack!`,c:'bad',x:B.x,z:B.z})}
+function dmgBld(B,d,byTeam){if(!B||B.hp<=0)return;if(techOf(B.team).ssward&&(B.type==='heart'||WALLISH.has(B.type)||B.type==='tower'))d*=.65;if(byTeam===8&&B.type==='heart'){d=Math.min(d,Math.max(0,B.hp-B.max*.25))*.5}B.hp-=d;B.lastHit=TIME;B.dirty=1;if(B.team<8&&TEAMS[B.team]&&TIME-(B.alarm||-99)>25){B.alarm=TIME;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is under attack!`,c:'bad',x:B.x,z:B.z})}
   if(B.hp<=0)destroyBld(B,byTeam)}
 const bName=B=>B.type==='heart'?HEART_LV[B.lvl].n:B.lvl&&UPG[B.type]?UPG[B.type][B.lvl-1].n:BT[B.type].n;
 const hasLvl=(t,type,l)=>{for(const B of BLDS.values())if(B.team===t&&B.type===type&&B.lvl>=l&&B.prog>=1)return true;return false};
@@ -745,7 +795,7 @@ function checkWin(){if(OVER)return;const al=TEAMS.filter(t=>t.alive&&!t.hidden);
 function occupied(B,team){for(const p of PLAYERS.values())if(p.in===B.id&&!p.dead&&hostile(team,p.team))return true;for(const o of UNITS.values())if((o.hid===B.id||o.in===B.id)&&hostile(team,o.team))return true;return false}
 function techOf(t){return t<8&&TEAMS[t]&&TEAMS[t].tech||{}}
 function dmgMult(u){if(u.team>=8)return 1;const T=TEAMS[u.team];if(!T)return 1;const tc=techOf(u.team);let m=1;const sol=isSoldier(u.k)||u.k===2,ranged=UD[u.k].ranged&&!isSiege(u.k);
-  if(sol&&!isSiege(u.k)){if(T.steel)m*=1.25;if(tc.starsteel)m*=1.25;if(!ranged&&tc.blades)m*=1.15;if((u.aura||0)>TIME)m*=1.15}if(ranged&&tc.fletch)m*=1.2;if(isSiege(u.k)&&tc.engineering)m*=1.3;if(SHRINE.owner===u.team&&sol)m*=1.1;return m}
+  if(sol&&!isSiege(u.k)){if(T.steel)m*=1.25;if(tc.starsteel)m*=1.25;if(!ranged&&tc.blades)m*=1.15;if((u.aura||0)>TIME)m*=1.15}if(ranged&&tc.fletch)m*=1.2;if(isSiege(u.k)&&tc.engineering)m*=1.3;if(SHRINE.owner===u.team&&sol)m*=1.1;if(u.champ)m*=1.5;return m}
 function reachOf(u){const D=UD[u.k];return D.ranged&&!isSiege(u.k)&&techOf(u.team).fletch?D.reach*1.15:D.reach}
 function spdOf(u){return UD[u.k].spd*(isCav(u.k)&&techOf(u.team).horseman?1.2:1)}
 function hpMult(t,k){const T=TEAMS[t],tc=techOf(t);let m=1;if(T.drill&&k!==13)m*=1.2;if(tc.veterans&&isSoldier(k))m*=1.15;if(tc.starsteel&&isSoldier(k)&&!isSiege(k))m*=1.15;if(tc.horseman&&isCav(k))m*=1.2;if(tc.engineering&&isSiege(k))m*=1.3;return m}
@@ -753,9 +803,11 @@ function bldMult(u){return UD[u.k].bld||[1,.3,.6,.8,1,.25,1.1][u.k]||.6}
 function attack(u,ref,o,dt){const D=UD[u.k],isB=ref.t==='b';let tx=o.x,tz=o.z,reach=reachOf(u);
   if(isB){const f=bFoot(o);const c=Math.cos(f.a),s=Math.sin(f.a);let lx=(u.x-o.x)*c-(u.z-o.z)*s,lz=(u.x-o.x)*s+(u.z-o.z)*c;lx=clamp(lx,-f.w/2,f.w/2);lz=clamp(lz,-f.d/2,f.d/2);tx=o.x+lx*c+lz*s;tz=o.z-lx*s+lz*c;if(!D.ranged)reach+=.5}
   const d=Math.hypot(tx-u.x,tz-u.z);
+  // horse archers never stand in a melee: they wheel away and loose arrows over their shoulder
+  if(D.ranged&&isCav(u.k)&&!isB&&d<9){const q=d||1,dx=(u.x-tx)/q,dz=(u.z-tz)/q,sd=(u.id&1)?1:-1;goTo(u,u.x+dx*8+dz*4*sd,u.z+dz*8-dx*4*sd,spdOf(u),dt,.8);if(u.cd<=0&&d>2){u.cd=D.cd*rnd(1,1.25);u.atkT=.3;u.dirty=1;const L=leadPt(o,u.x,u.z,null);fireArrow(u.x,u.z,L.x,L.z,u.team,D.dmg*rnd(.85,1.15)*dmgMult(u),{t:'u',id:u.id},D.reach*1.3)}return}
   if(d>reach*(D.ranged?1:.95)){goTo(u,tx,tz,u.k===6&&d>6?D.spd*1.1:D.spd*(u.mode==='march'||u.k>=7?1:1.05),dt,reach*.8);return}
   u.spd=0;u.face=lerpA(u.face,Math.atan2(tx-u.x,tz-u.z),Math.min(1,dt*10));if(u.cd>0)return;
-  u.cd=D.cd*rnd(.9,1.15);u.atkT=.3;u.dirty=1;const dm=D.dmg*rnd(.85,1.15)*dmgMult(u);
+  u.cd=D.cd*rnd(.9,1.15);u.atkT=.3;u.dirty=1;const dm=D.dmg*rnd(.85,1.15)*dmgMult(u)*(isB&&isSiege(u.k)&&techOf(u.team).ssram?1.5:1);
   if(D.ranged){const L=leadPt(o,u.x,u.z,isB?{x:tx,z:tz}:null);fireArrow(u.x,u.z,L.x,L.z,u.team,dm,{t:'u',id:u.id},D.reach*1.3);return}
   u.swing={t:.17,ref,dm}}
 // a melee swing lands only if the target is still in front of the blade when it comes down
@@ -805,11 +857,19 @@ const slotPos=(u,ax,az,face)=>{const c=Math.cos(face),s=Math.sin(face),lx=u.sx||
 /* ---------- unit brains ---------- */
 function ownerPos(u){if(!u.owner)return null;if(u.owner.startsWith('bot'))return null;const p=PLAYERS.get(u.owner);return p&&!p.dead?p:null}
 function nearestDrop(t,x,z){let best=null,bd=1e12;for(const B of BLDS.values())if(B.team===t&&B.prog>=1&&(B.type==='heart'||B.type==='store'||B.type==='outpost')){const q=(B.x-x)**2+(B.z-z)**2;if(q<bd){bd=q;best=B}}return best}
+// a good node: near me and near where I drop it off, not taken, not one I failed to reach, close to where I last worked
+function bestNode(u,type,D,r){const tp=NTYPES.indexOf(type);let best=-1,bs=1e18;const ax=u.lastNX??u.x,az=u.lastNZ??u.z;
+  nearNodes(D.x,D.z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;if(u.bad&&u.bad[n]>TIME)return;const dd=(NX[n]-D.x)**2+(NZ[n]-D.z)**2;if(dd>r*r)return;const s=Math.sqrt(dd)*1.2+Math.hypot(NX[n]-ax,NZ[n]-az)*.8+(anyEnemyNear(u.team,NX[n],NZ[n])?60:0);if(s<bs){bs=s;best=n}});return best}
+function anyEnemyNear(t,x,z){let f=false;nearUnits(x,z,14,o=>{if(!f&&!o.dead&&hostile(t,o.team)&&o.k!==11&&o.k!==12)f=true});return f}
 function findNode(type,x,z,r,ux,uz){const tp=NTYPES.indexOf(type);let best=-1,bd=r*r;nearNodes(x,z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;const q=(NX[n]-ux)**2+(NZ[n]-uz)**2;if((NX[n]-x)**2+(NZ[n]-z)**2<r*r&&q<bd){bd=q;best=n}});return best}
 const CLAIM=new Map();const isClaimed=n=>{const c=CLAIM.get(n);return c&&UNITS.has(c)&&UNITS.get(c).work===n};
 const carryN=u=>Object.values(u.carry).reduce((a,b)=>a+b,0);
 const GMULT={easy:.75,normal:1,hard:1.3};
-function workRate(u){const T=TEAMS[u.team];if(!T)return 1;const H=heartOf(u.team),lv=H?H.lvl:0;let m=[.8,1.05,1.4][lv]*(1+Math.min(60,T.pop)/150);if(T.bot)m*=GMULT[T.diff]||1;return m}
+function workRate(u){const T=TEAMS[u.team];if(!T)return 1;const H=heartOf(u.team),lv=H?H.lvl:0;let m=[.8,1.05,1.4][lv]*(1+Math.min(60,T.pop)/150);if(T.bot)m*=GMULT[T.diff]||1;if((T.feastT||0)>TIME)m*=1.25;return m}
+// where a job's people bunk down: the house closest to where they work, shared until it's full (8 to a house)
+function jobAnchor(u){if(u.job==='farm'){const F=u.farm&&BLDS.get(u.farm);if(F)return F}if(u.job==='build'){const B=u.bld&&BLDS.get(u.bld);if(B)return B}if(u.lastNX!=null)return{x:u.lastNX,z:u.lastNZ};return heartOf(u.team)}
+function jobLodge(u){const T=TEAMS[u.team];T.lodges=T.lodges&&TIME-T.lodges.t<DAYLEN*.4?T.lodges:{t:TIME,job:{},cnt:{}};const L=T.lodges;if(L.job[u.job]){const B=BLDS.get(L.job[u.job]);if(B&&(L.cnt[B.id]||0)<8){L.cnt[B.id]=(L.cnt[B.id]||0)+1;return B}}
+  const A=jobAnchor(u)||u;let best=null,bd=1e12;for(const B of BLDS.values())if(B.team===u.team&&B.type==='house'&&B.prog>=1&&(L.cnt[B.id]||0)<8){const q=d2(B,A);if(q<bd){bd=q;best=B}}if(best){L.job[u.job]=best.id;L.cnt[best.id]=(L.cnt[best.id]||0)+1}return best}
 function settlerAI(u,dt){const T=TEAMS[u.team];if(!T)return;const H=heartOf(u.team);
   if(u.fl>0){u.fl-=dt;if(H){goTo(u,H.x+rnd(-4,4),H.z+rnd(-4,4),6.2,dt,4)}return}
   if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;const f=findFoe({x:u.x,z:u.z,team:u.team,k:1},9,false);if(f&&(f.t==='p'||(UNITS.get(f.id)||{}).k!==11)){u.fl=3.5;u.work=-1;return}}
@@ -818,26 +878,34 @@ function settlerAI(u,dt){const T=TEAMS[u.team];if(!T)return;const H=heartOf(u.te
   if(u.carryHome&&!isNight())u.carryHome=0;
   const job=u.job;u.anim=0;
   // deposit
-  if(carryN(u)>=5||(u.carryHome&&carryN(u)>0)){const D=nearestDrop(u.team,u.x,u.z);if(!D){u.carry={};return}const f=bFoot(D);if(goTo(u,D.x,D.z,UD[1].spd,dt,Math.max(f.w,f.d)/2+1.4)){for(const r in u.carry){T.stock[r]+=u.carry[r]}u.carry={};}return}
-  if(u.carryHome){let best=H,bd=d2(H,u);for(const B of BLDS.values())if(B.team===u.team&&B.type==='house'&&B.prog>=1){const q=d2(B,u);if(q<bd){bd=q;best=B}}
+  if(carryN(u)>=8||(u.carryHome&&carryN(u)>0)){const D=nearestDrop(u.team,u.x,u.z);if(!D){u.carry={};return}const f=bFoot(D);if(goTo(u,D.x,D.z,UD[1].spd,dt,Math.max(f.w,f.d)/2+1.4)){for(const r in u.carry){T.stock[r]+=u.carry[r]}u.carry={};}return}
+  if(u.carryHome){let best=u.lodge&&BLDS.get(u.lodge);if(!best||best.team!==u.team||TIME-(u.lodgeT||-99)>DAYLEN*.5){best=jobLodge(u)||H;u.lodge=best.id;u.lodgeT=TIME}
     const f=bFoot(best);if(goTo(u,best.x,best.z,UD[1].spd*1.15,dt,Math.max(f.hw,f.hd)+1.6)){if(carryN(u)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}u.hid=best.id;u.hidB=best.id;const L=bFoot(best);const p=bWorld(best,rnd(-L.w/2+.8,L.w/2-.8),rnd(-L.d/2+.8,L.d/2-.8));u.x=p.x;u.z=p.z;u.dirty=1;u.animF=16}return}
   if(JOBNODE[job]){gatherJob(u,dt,T,H);return}
   if(job==='farm'){let F=u.farm&&BLDS.get(u.farm);if(!F||F.team!==u.team||F.prog<1){F=null;let bd=1e12;for(const B of BLDS.values())if(B.team===u.team&&B.type==='farm'&&B.prog>=1){let n=0;for(const o of UNITS.values())if(o.farm===B.id&&o!==u&&o.job==='farm')n++;if(n<3){const q=d2(B,u);if(q<bd){bd=q;F=B}}}u.farm=F?F.id:0;u.crop=-1}
-    if(!F){wander(u,dt);return}
+    if(!F){gatherJob(u,dt,T,H,'bush');return}
     if(!(u.crop>=0&&cropG(F,u.crop)>=1)){u.crop=-1;let bd=1e9;for(let i=0;i<CROPN;i++){if(cropG(F,i)<1)continue;let taken=false;for(const o of UNITS.values())if(o!==u&&o.farm===F.id&&o.crop===i){taken=true;break}if(taken)continue;const p=cropPos(F,i),q=(p.x-u.x)**2+(p.z-u.z)**2;if(q<bd){bd=q;u.crop=i}}}
     if(u.crop<0){const p=bWorld(F,(u.id%3-1)*2.2,4);if(goTo(u,p.x,p.z,UD[1].spd,dt,1))u.spd=0;return}
     const p=cropPos(F,u.crop);if(goTo(u,p.x,p.z+.9,UD[1].spd,dt,.6)){u.face=Math.atan2(p.x-u.x,p.z-u.z);u.anim=4;u.wt=(u.wt||0)+dt*workRate(u);if(u.wt>=1.6){u.wt=0;cropOf(F)[u.crop]=TIME;ev({k:'crop',id:F.id,i:u.crop,t:+TIME.toFixed(1)});T.stock.food+=3;u.crop=-1}}return}
-  if(job==='hunt'){let d=u.prey&&UNITS.get(u.prey);if(!d||d.dead){d=null;if((u.seek=(u.seek||0)-dt)<=0){u.seek=2;let bd=180*180;const cx=H?H.x:u.x,cz=H?H.z:u.z;for(const o of UNITS.values())if(o.k===11){const q=(o.x-cx)**2+(o.z-cz)**2;if(q<bd){bd=q;d=o}}u.prey=d?d.id:0}}
-    if(!d){wander(u,dt);return}const dd=dist(u,d);if(dd>16){goTo(u,d.x,d.z,UD[1].spd*1.1,dt,14)}else{u.spd=0;u.face=Math.atan2(d.x-u.x,d.z-u.z);u.anim=32;if(u.cd<=0){u.cd=1.6;u.atkT=.3;const L=leadPt(d,u.x,u.z);fireArrow(u.x,u.z,L.x,L.z,u.team,7,{t:'u',id:u.id},24)}}return}
-  if(job==='build'){let B=u.bld&&BLDS.get(u.bld);if(!B||B.team!==u.team||(B.prog>=1&&B.hp>=B.max)){B=null;if((u.seek=(u.seek||0)-dt)<=0){u.seek=1;let bd=1e12;for(const o of BLDS.values())if(o.team===u.team&&(o.prog<1||(o.hp<o.max&&TIME-o.lastHit>6))){const q=d2(o,u);if(q<bd){bd=q;B=o}}u.bld=B?B.id:0}}
-    if(!B){wander(u,dt);return}const f=bFoot(B),a=(u.id*1.7)%6.28;if(goTo(u,B.x+Math.cos(a)*(f.hw+.8),B.z+Math.sin(a)*(f.hd+.8),UD[1].spd,dt,1.4)){u.face=Math.atan2(B.x-u.x,B.z-u.z);u.anim=4;buildWork(B,dt*workRate(u))}return}
-  wander(u,dt)}
-function gatherJob(u,dt,T,H){const tp=JOBNODE[u.job];
-  if(carryN(u)>=5){const D=nearestDrop(u.team,u.x,u.z);if(!D){u.carry={};return}const f=bFoot(D);if(goTo(u,D.x,D.z,UD[u.k].spd,dt,Math.max(f.w,f.d)/2+1.4)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}return}
-  if(!(u.work>=0&&NHP[u.work]>0&&NTP[u.work]===NTYPES.indexOf(tp))){u.work=-1;if((u.seek=(u.seek||0)-dt)>0){wander(u,dt);return}u.seek=1.5;
-    const D=nearestDrop(u.team,u.x,u.z)||H;if(!D)return;let n=findNode(tp,D.x,D.z,tp==='gold'?260:tp==='iron'?150:95,u.x,u.z);if(n<0)n=findNode(tp,u.x,u.z,170,u.x,u.z);if(n<0&&tp==='gold')n=findNode(tp,0,0,140,u.x,u.z);if(n<0&&tp==='star')n=findNode(tp,0,0,90,u.x,u.z);if(n<0){wander(u,dt);return}u.work=n;CLAIM.set(n,u.id)}
-  const n=u.work;if(goTo(u,NX[n],NZ[n],UD[u.k].spd,dt,1.3+NSOL[tp]*NS[n])){u.face=Math.atan2(NX[n]-u.x,NZ[n]-u.z);u.anim=4;u.wt=(u.wt||0)+dt*workRate(u)*(u.k===0?1.4:1);if(u.wt>=1.35*(NT[tp].slow||1)){u.wt=0;NHP[n]--;const r=NT[tp].res;u.carry[r]=(u.carry[r]||0)+1;ev({k:'n',i:n,h:NHP[n]});if(NHP[n]<=0)u.work=-1}}}
-function buildWork(B,amt){if(SUDDEN&&B.type==='heart'&&B.prog>=1)return;if(B.prog<1){const was=B.prog;B.prog=Math.min(1,B.prog+amt/(BW[B.type]||20));B.hp=Math.min(B.max,B.hp+B.max*(B.prog-was));B.dirty=1;if(B.prog>=1){B.hp=Math.max(B.hp,B.max*.95);if(B.type==='farm')cropOf(B).fill(TIME-CROPT*.5);ev({k:'done',id:B.id,t:B.team})}}else if(B.hp<B.max){B.hp=Math.min(B.max,B.hp+amt*14);B.dirty=1}}
+  if(job==='hunt'){let d=u.prey&&UNITS.get(u.prey);if(!d||d.dead){d=null;if((u.seek=(u.seek||0)-dt)<=0){u.seek=1.5;let bd=1e12;const cx=H?H.x:u.x,cz=H?H.z:u.z;let taken={};for(const o of UNITS.values())if(o!==u&&o.team===u.team&&o.job==='hunt'&&o.prey)taken[o.prey]=(taken[o.prey]||0)+1;
+      for(const o of UNITS.values())if(o.k===11&&!o.dead){const hd=Math.hypot(o.x-cx,o.z-cz);if(hd>420)continue;const q=Math.hypot(o.x-u.x,o.z-u.z)+hd*.35+(taken[o.id]||0)*40+(anyEnemyNear(u.team,o.x,o.z)?200:0);if(q<bd){bd=q;d=o}}u.prey=d?d.id:0;if(!d&&!u.hgrnd){let gb=1e12;for(const g of DEERS){const q=Math.hypot(g.x-cx,g.z-cz)+Math.random()*60;if(q<gb){gb=q;u.hgrnd={x:g.x,z:g.z}}}}}}
+    if(!d){if(u.hgrnd){if(goTo(u,u.hgrnd.x,u.hgrnd.z,UD[1].spd,dt,8))u.hgrnd=null}else gatherJob(u,dt,T,H,'bush');return}u.hgrnd=null;const dd=dist(u,d);if(dd>16){goTo(u,d.x,d.z,UD[1].spd*1.1,dt,14)}else{u.spd=0;u.face=Math.atan2(d.x-u.x,d.z-u.z);u.anim=32;if(u.cd<=0){u.cd=1.6;u.atkT=.3;const L=leadPt(d,u.x,u.z);fireArrow(u.x,u.z,L.x,L.z,u.team,7,{t:'u',id:u.id},24)}}return}
+  if(job==='build'){let B=u.bld&&BLDS.get(u.bld);if(!B||B.team!==u.team||(B.prog>=1&&B.hp>=B.max)||(u.badB&&u.badB[B.id]>TIME)){B=null;if((u.seek=(u.seek||0)-dt)<=0){u.seek=1;let bd=1e12;const crowd={};for(const o of UNITS.values())if(o!==u&&o.team===u.team&&o.job==='build'&&o.bld)crowd[o.bld]=(crowd[o.bld]||0)+1;
+      for(const o of BLDS.values())if(o.team===u.team&&(o.prog<1||(o.hp<o.max&&TIME-o.lastHit>6))){if(u.badB&&u.badB[o.id]>TIME)continue;if(o.unpaid&&!costOk(T.stock,o.unpaid))continue;const n=crowd[o.id]||0;if(n>=3)continue;const q=d2(o,u)*(1+n*.6)*(o.prog<1?1:2.5);if(q<bd){bd=q;B=o}}u.bld=B?B.id:0;u.bldT=TIME}}
+    if(!B){helpOut(u,dt,T,H,null,true);return}
+    if(TIME-(u.bldT||TIME)>30&&!u.bldWork){u.badB=u.badB||{};u.badB[B.id]=TIME+60;u.bld=0;return}const f=bFoot(B),a=(u.id*1.7)%6.28;if(goTo(u,B.x+Math.cos(a)*(f.hw+.8),B.z+Math.sin(a)*(f.hd+.8),UD[1].spd,dt,1.4)||bDist(B,u.x,u.z)<1.6){u.spd=0;u.face=Math.atan2(B.x-u.x,B.z-u.z);u.anim=4;u.bldWork=1;u.bldT=TIME;buildWork(B,dt*workRate(u))}else u.bldWork=0;return}
+  if(job==='idle'){if(!H){u.spd=0;return}const a=(u.id*2.39)%6.28,r=bFoot(H).hw+3.2+(u.id%3)*1.3;const x=H.x+Math.cos(a)*r,z=H.z+Math.sin(a)*r;if(goTo(u,x,z,UD[1].spd,dt,.8)){u.spd=0;u.anim=0;u.face=lerpA(u.face,Math.atan2(x-H.x,z-H.z),Math.min(1,dt*4))}return}
+  helpOut(u,dt,T,H,null)}
+function gatherJob(u,dt,T,H,ov,noHelp){const tp=ov||JOBNODE[u.job];const load=tp==='star'||tp==='gold'?4:7;
+  if(carryN(u)>=load||(carryN(u)>=3&&u.work<0&&u.seekFail>1)){u.seekFail=0;const D=nearestDrop(u.team,u.x,u.z);if(!D){u.carry={};return}const f=bFoot(D);if(goTo(u,D.x,D.z,UD[u.k].spd,dt,Math.max(f.w,f.d)/2+1.4)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}return}
+  if(!(u.work>=0&&NHP[u.work]>0&&NTP[u.work]===NTYPES.indexOf(tp))){u.work=-1;if((u.seek=(u.seek||0)-dt)>0){u.spd=0;return}u.seek=1;
+    const D=nearestDrop(u.team,u.x,u.z)||H;if(!D)return;let n=bestNode(u,tp,D,tp==='gold'?260:tp==='iron'?150:110);if(n<0)n=findNode(tp,u.x,u.z,170,u.x,u.z);if(n<0)u.seekFail=(u.seekFail||0)+1;if(n<0&&tp==='gold')n=findNode(tp,0,0,140,u.x,u.z);if(n<0&&tp==='star')n=findNode(tp,0,0,90,u.x,u.z);if(n<0&&H)n=findNode(tp,H.x,H.z,320,u.x,u.z);if(n<0){if(noHelp){u.spd=0;return}helpOut(u,dt,T,H,tp);return}u.work=n;u.workT0=TIME;u.worked=0;CLAIM.set(n,u.id)}
+  if(TIME-(u.workT0||TIME)>25&&!u.worked){u.bad=u.bad||{};u.bad[u.work]=TIME+90;u.work=-1;return}
+  const n=u.work;if(goTo(u,NX[n],NZ[n],UD[u.k].spd,dt,1.3+NSOL[tp]*NS[n])){u.face=Math.atan2(NX[n]-u.x,NZ[n]-u.z);u.anim=4;u.wt=(u.wt||0)+dt*workRate(u)*(u.k===0?1.4:1);u.worked=1;if(u.wt>=1.35*(NT[tp].slow||1)){u.wt=0;NHP[n]--;u.lastNX=NX[n];u.lastNZ=NZ[n];const r=NT[tp].res;u.carry[r]=(u.carry[r]||0)+1;ev({k:'n',i:n,h:NHP[n]});if(NHP[n]<=0)u.work=-1}}}
+function buildWork(B,amt){if(B.unpaid){const T=TEAMS[B.team];if(!T||!costOk(T.stock,B.unpaid))return false;for(const k in B.unpaid)T.stock[k]-=B.unpaid[k];B.unpaid=null}if(B.prog<1){const was=B.prog;B.prog=Math.min(1,B.prog+amt/(BW[B.type]||20));B.hp=Math.min(B.max,B.hp+B.max*(B.prog-was));B.dirty=1;if(B.prog>=1){B.hp=Math.max(B.hp,B.max*.95);if(B.type==='farm')cropOf(B).fill(TIME-CROPT*.5);ev({k:'done',id:B.id,t:B.team})}}else if(B.hp<B.max){B.hp=Math.min(B.max,B.hp+amt*14);B.dirty=1}}
+function helpOut(u,dt,T,H,skip,noBuild){if(!noBuild){let B=u.hb&&BLDS.get(u.hb);if(!B||B.prog>=1||B.team!==u.team||(B.unpaid&&!costOk(T.stock,B.unpaid))){B=null;let bd=1e12;for(const o of BLDS.values())if(o.team===u.team&&o.prog<1&&!(o.unpaid&&!costOk(T.stock,o.unpaid))){const q=d2(o,u);if(q<bd){bd=q;B=o}}u.hb=B?B.id:0}
+    if(B){const f=bFoot(B),a=(u.id*1.7)%6.28;if(goTo(u,B.x+Math.cos(a)*(f.hw+.8),B.z+Math.sin(a)*(f.hd+.8),UD[1].spd,dt,1.4)||bDist(B,u.x,u.z)<1.6){u.spd=0;u.face=Math.atan2(B.x-u.x,B.z-u.z);u.anim=4;buildWork(B,dt*workRate(u))}return}}
+  if(!u.helpTp||TIME>(u.helpT||0)){const opts=['wood','stone','food'].filter(r=>JOBNODE[r]!==skip);opts.sort((a,b)=>T.stock[a]-T.stock[b]);u.helpTp=JOBNODE[opts[0]];u.helpT=TIME+40}gatherJob(u,dt,T,H,u.helpTp,true)}
 function wander(u,dt){const H=heartOf(u.team);if(!u.wp||(u.wpT=(u.wpT||0)-dt)<=0){u.wpT=rnd(4,9);const cx=H?H.x:(u.hx??u.x),cz=H?H.z:(u.hz??u.z),r=H?terrR(H)*.6:10,a=rnd(0,6.28);u.wp={x:cx+Math.cos(a)*rnd(3,r),z:cz+Math.sin(a)*rnd(3,r)}}
   if(goTo(u,u.wp.x,u.wp.z,2.4,dt,1))u.spd=0}
 /* formations: each order creates a group with one anchor that moves as a body */
@@ -935,7 +1003,7 @@ function lordAI(u,dt){const H=heartOf(u.team),T=TEAMS[u.team];if(!H){wander(u,dt
   if(carryN(u)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}fighterAI(u,dt)}
 /* ---------- the host simulation step ---------- */
 let lastForm=0,spawnT=0,wildT=0,wasNight=false;
-function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=2;rebuildUH();
+function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=3;PATHMS=0;rebuildUH();
   if(TIME-lastForm>1){lastForm=TIME;formSlots()}
   updGroups(dt);
   const night=isNight();if(night!==wasNight){wasNight=night;if(night&&nightNo()%5===0)ev({k:'msg',t:-1,s:'A blood moon rises…',sub:'Twice the monsters tonight, and the brutes come out. Bar the gates!',big:1,c:'bad'});if(!night)for(const u of UNITS.values())if(u.team===8&&u.k!==17)u.burn=rnd(.2,3)}
@@ -948,15 +1016,14 @@ function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=2;rebuildUH();
     if((T.thT=(T.thT||0)-dt)<=0){T.thT=.7;const R=terrR(H)+14,th=[];nearUnits(H.x,H.z,R,o=>{if(o.dead||o.hid||o.k===11||o.k===12||!hostile(T.id,o.team))return;if(Math.hypot(o.x-H.x,o.z-H.z)<R)th.push({t:'u',id:o.id})});for(const p of PLAYERS.values())if(!p.dead&&!p.spec&&hostile(T.id,p.team)&&Math.hypot(p.x-H.x,p.z-H.z)<R)th.push({t:'p',p:p.peer});T.threats=th}
     const S=TST[T.id],pop=S.pop,arm=S.arm,horses=S.horses,jc=S.jc;
     T.pop=pop;T.army=arm;T.horses=horses;T.jc=jc;let cap=HEART_LV[H.lvl].cap+S.houses;T.steel=!!S.steel;T.drill=!!S.drill;T.stalls=S.stalls|0;T.gstable=!!S.gstable;T.cap=Math.min(POPMAX,cap);T.scap=SCAP_BASE[H.lvl]+(S.stores|0);let full=0;for(const r of CAPRES)if(T.stock[r]>T.scap){T.stock[r]=T.scap;full=r}if(full&&TIME-(T.fullT||-99)>60){T.fullT=TIME;ev({k:'msg',t:T.id,s:`Your stores are full of ${full}. Build a Storehouse or spend it — extra is wasted.`,c:'bad'})}
-    T.growT+=dt;if(T.growT>[16,11,8][H.lvl]-(SHRINE.owner===T.id?3:0)&&pop<T.cap&&T.stock.food>=6){T.growT=0;T.stock.food-=6;const houses=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);const at=houses.length?pick(houses):H;const u=mkU(1,T.id,at.x+rnd(-3,3),at.z+rnd(-3,3)+3);u.job=autoJob(T);ev({k:'msg',t:T.id,s:'A settler has joined your kingdom.',c:'good',q:1})}
+    T.growT+=dt*((T.feastT||0)>TIME?2:1);if(T.growT>[16,11,8][H.lvl]-(SHRINE.owner===T.id?3:0)&&pop<T.cap&&T.stock.food>=6){T.growT=0;T.stock.food-=6;const houses=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);const at=houses.length?pick(houses):H;const u=mkU(1,T.id,at.x+rnd(-3,3),at.z+rnd(-3,3)+3);u.job=autoJob(T);ev({k:'msg',t:T.id,s:u.job==='idle'?'A new settler is waiting at your banner for a job. Give them one in Town (T).':'A settler has joined your kingdom ('+(JOBN[u.job]||u.job).toLowerCase()+').',c:'good',q:1})}
     T.eatT+=dt;if(T.eatT>45){T.eatT=0;const need=Math.ceil(pop*.8);if(T.stock.food>=need)T.stock.food-=need;else{T.stock.food=0;T.starve=(T.starve||0)+1;if(T.starve>=2&&pop>0){const v=[...UNITS.values()].filter(u=>u.team===T.id&&u.k===1);if(v.length){killUnit(pick(v),null,null);ev({k:'msg',t:T.id,s:'Your people are starving. A settler has died.',c:'bad'})}}else ev({k:'msg',t:T.id,s:'Food has run out! Your people will starve.',c:'bad'})}if(T.stock.food>0)T.starve=0}
     if(T.breedT>0){T.breedT-=dt*(T.gstable?2:1);if(T.breedT<=0){const S=[...BLDS.values()].find(B=>B.team===T.id&&B.type==='stable'&&B.prog>=1);if(S){mkU(12,T.id,S.x+rnd(-3,3),S.z+4);ev({k:'msg',t:T.id,s:'A foal is born in your stable.',c:'good'})}}}
     if(T.bot&&TIME>(T.lordT||0)&&(T.lordChk=(T.lordChk||0)-dt)<=0&&!(T.lordChk=3,UNITS_lord(T))){mkU(0,T.id,H.x+2,H.z+4,{owner:'bot'+T.id})}}
   // buildings
   for(const B of BLDS.values()){if(OVER)break;
     if(B.burn>0){B.burn-=dt;dmgBld(B,dt*(B.type==='palisade'||B.type==='house'||B.type==='farm'||B.type==='stable'?9:5),B.burnBy);if(!BLDS.has(B.id))continue}
-    if(SUDDEN&&B.type==='heart'){const sd=TIME-MATCH.len*60;B.hp-=(4+sd*.04)*dt;B.dirty=1;if(B.hp<=0){destroyBld(B,null);if(!BLDS.has(B.id))continue}}
-    if(B.prog>=1&&(B.type==='tower'||(B.type==='heart'&&B.lvl>=2))){B.cd=(B.cd||0)-dt;if(B.cd<=0){const TL=B.type==='tower'?TOWERLV[B.lvl|0]:TOWERLV[1];B.cd=B.type==='tower'?1.4:1.1;const shot=new Set();
+    if(B.prog>=1&&(B.type==='tower'||(B.type==='heart'&&B.lvl>=1))){B.cd=(B.cd||0)-dt;if(B.cd<=0){const TL0=B.type==='tower'?TOWERLV[B.lvl|0]:TOWERLV[B.lvl>=2?1:0],sb=techOf(B.team).ssbolts,TL={n:TL0.n+(B.type==='heart'&&B.lvl>=2?1:0),r:TL0.r*(sb?1.2:1),d:TL0.d*(sb?1.4:1)};B.cd=B.type==='tower'?1.4:B.lvl>=2?1.1:1.6;const shot=new Set();
       for(let n=0;n<TL.n;n++){let best=null,bd=TL.r*TL.r;nearUnits(B.x,B.z,TL.r,o=>{if(o.dead||o.in||o.hid||shot.has(o)||!hostile(B.team,o.team)||o.k===11||(o.k===12&&o.team===9))return;const q=d2(o,B);if(q<bd){bd=q;best=o}});
         if(!best)for(const p of PLAYERS.values()){if(p.dead||p.spec||p.in||shot.has(p)||!hostile(B.team,p.team))continue;const q=d2(p,B);if(q<bd){bd=q;best=p}}
         if(!best)break;shot.add(best);const L=leadPt(best,B.x,B.z);fireArrow(B.x,B.z,L.x,L.z,B.team,TL.d*(TEAMS[B.team]&&TEAMS[B.team].steel?1.15:1),{t:'b',id:B.id},TL.r+8)}}}
@@ -969,7 +1036,7 @@ function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=2;rebuildUH();
   for(const u of [...UNITS.values()]){if(u.dead)continue;u.cd-=dt;u.atkT=Math.max(0,u.atkT-dt);u.hitT=Math.max(0,u.hitT-dt);const ox=u.x,oz=u.z;if(u.swing&&(u.swing.t-=dt)<=0){resolveSwing(u);if(u.dead)continue}
     if(u.bunk){u.spd=0;continue}
     if(u.kbT>TIME){moveEnt(u,u.kbx*dt,u.kbz*dt,.5,u.team);u.dirty=1}
-    if(u.stunT>TIME){u.spd=0;u.swing=null}else if(u.k===19)healerAI(u,dt);else if((u.k===1||(u.k>=2&&u.k<=5)||u.k===18)&&u.team<8&&seekHeal(u,dt)){}else if(u.k===1)settlerAI(u,dt);else if(u.k===0)lordAI(u,dt);else if(u.k>=2&&u.k<=6||u.k===14||u.k===18)fighterAI(u,dt);else if(isSiege(u.k))siegeAI(u,dt);else if(u.k>=7&&u.k<=10||u.k===17)monsterAI(u,dt);else if(u.k===13)scoutAI(u,dt);else animalAI(u,dt);
+    if(u.stunT>TIME){u.spd=0;u.swing=null}else if(u.k===19)healerAI(u,dt);else if((u.k===1||(u.k>=2&&u.k<=5)||u.k===18)&&u.team<8&&seekHeal(u,dt)){}else if(u.k===1){const Tm=TEAMS[u.team];if(Tm&&(Tm.bellT||0)>TIME&&militiaAI(u,dt)){}else settlerAI(u,dt)}else if(u.k===0)lordAI(u,dt);else if(u.k>=2&&u.k<=6||u.k===14||u.k===18)fighterAI(u,dt);else if(isSiege(u.k))siegeAI(u,dt);else if(u.k>=7&&u.k<=10||u.k===17)monsterAI(u,dt);else if(u.k===13)scoutAI(u,dt);else animalAI(u,dt);
     if(u.dead)continue;
     if(u.in){const B=BLDS.get(u.in);if(!B){u.in=0;u.dirty=1}else{clampIn(B,u,.5);if(!u.tgt&&(u.scan||0)>.3&&!occupied(B,u.team)){const p=bWorld(B,0,bFoot(B).d/2+1.3);u.in=0;u.x=p.x;u.z=p.z;u.dirty=1}}}
     // gentle separation
@@ -991,10 +1058,9 @@ function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=2;rebuildUH();
   for(let a=0;a<TEAMS.length;a++)for(let b=0;b<TEAMS.length;b++){if(DIP[a][b]===2){const k=a+'_'+b;DIPT[k]=(DIPT[k]||20)-dt/2;if(DIPT[k]<=0){DIP[a][b]=DIP[b][a]=0;delete DIPT[k];delete DIPT[b+'_'+a];ev({k:'msg',t:-1,s:`${tName(a)} and ${tName(b)} are at war again!`,c:'bad'})}}}
   PROPS=PROPS.filter(p=>TIME-p.t<60);
   {const al=TEAMS.filter(t=>t.alive);if(al.length>=2&&al.every(a=>al.every(b=>a===b||DIP[a.id][b.id]>0))){for(const a of al)for(const b of al)if(a!==b)DIP[a.id][b.id]=0;ev({k:'msg',t:-1,s:'Every truce has collapsed. Only one kingdom may rule!',c:'bad',big:1})}}
-  if(!SUDDEN&&MATCH.len&&TIME>=MATCH.len*60){SUDDEN=true;ev({k:'sudden'})}
   if(CROWN&&!OVER&&TIME>=CROWN.at){const w=CROWN.t;CROWN=null;for(const T of TEAMS)if(T.hidden){T.hidden=0;eliminate(T.id,w)}if(!OVER){OVER={win:w,t:TIME};ev({k:'win',t:w})}}
   stepBoulders(dt);updHeartland(dt);tierCheck(dt);village(dt);if((auraT=(auraT||0)-dt)<=0){auraT=.5;auras()}
-  if(REGROW.length&&(rgT=(rgT||0)-dt)<=0){rgT=1;for(let i=REGROW.length-1;i>=0;i--)if(REGROW[i][1]<TIME){const n=REGROW[i][0];REGROW.splice(i,1);if(NHP[n]<=0)ev({k:'n',i:n,h:N0[n]})}}
+  if(REGROW.length&&(rgT=(rgT||0)-dt)<=0){rgT=1;for(let i=REGROW.length-1;i>=0;i--)if(REGROW[i][1]<TIME){const n=REGROW[i][0];let inB=false;nearBlds(NX[n],NZ[n],10,B=>{if(!inB&&bContains(B,NX[n],NZ[n],(NSOL[NTYPES[NTP[n]]]*NS[n])+1.2))inB=true});if(inB){REGROW.splice(i,1);continue}if((NTP[n]===0||NTP[n]===4)&&anyTerr(NX[n],NZ[n])){REGROW[i][1]=TIME+240;continue}REGROW.splice(i,1);if(NHP[n]<=0)ev({k:'n',i:n,h:N0[n]})}}
   if(typeof botsStep==='function')botsStep(dt);
 }
 const DIPT={},REGROW=[];let auraT=0,rgT=0;
@@ -1017,19 +1083,29 @@ function handleAct(peer,a){
   case 'tunnel':{if(!T.hidden&&!T.bunker)return;const P=PLAYERS.get(peer);if(!P)return;for(let k=0;k<60;k++){const a2=rnd(0,6.28),rr=rnd(160,260),x=P.x+Math.cos(a2)*rr,z=P.z+Math.sin(a2)*rr;if(Math.abs(x)>WS-20||Math.abs(z)>WS-20||isBlocked(x,z))continue;let near=false;for(const o of TEAMS)if(o.heart&&o.id!==t){const h=BLDS.get(o.heart);if(h&&Math.hypot(h.x-x,h.z-z)<terrR(h)+40)near=true}if(near)continue;ev({k:'tp',p:peer,x:r1(x),z:r1(z)});break}break}
   case 'b':{const Rp=a.rep&&BLDS.get(a.rep);const rep=Rp&&Rp.team===t&&a.type==='gate'&&(Rp.type==='palisade'||Rp.type==='wall')?Rp:null;const r=canPlace(t,a.type,a.x,a.z,a.rot,rep?rep.id:undefined);if(!r.ok){say(r.why,'bad');return}const c=BT[a.type].cost;if(!costOk(T.stock,c)){say('Not enough materials: '+costTxt(c),'bad');return}for(const k in c)T.stock[k]-=c[k];
     if(rep){for(const k in BT[rep.type].cost)T.stock[k]+=Math.floor(BT[rep.type].cost[k]*.5);ev({k:'bx',id:rep.id,f:1});remBld(rep.id)}makeBld(a.type,t,a.x,a.z,a.rot,0);break}
+  case 'ring':{const H=heartOf(t);if(!H){say('Raise your banner first.','bad');return}
+    if(a.op==='build'){const type=T.ring?T.ring.type:'palisade';if((BT[type].tier||0)>tierOf(t)){say('Walls unlock at '+TIERN[BT[type].tier]+'.','bad');return}const{n}=ringCost(t,type);if(!n){say('Your wall is already complete.');return}const r=buildRing(t,type,T);ev({k:'msg',t,s:'The wall is marked out: '+r.placed+' sections. Each one is paid for as your builders start it'+(r.blocked?' ('+r.blocked+' spots were blocked by buildings or rock and left open)':'')+'.',c:'good'});break}
+    if(a.op==='stone'){if(tierOf(t)<2||!H.lvl){say('Stone walls need a Town Hall.','bad');return}const L=ringSegs(t).filter(B=>B.type==='palisade');if(!L.length){say('There\'s no wooden wall to upgrade.');return}
+      for(const B of L){const x=B.x,z=B.z,rot=B.rot;remBld(B.id);ev({k:'bx',id:B.id,f:0});const N=makeBld('wall',t,x,z,rot,.05);N.ring=1;N.unpaid={...BT.wall.cost}}T.ring={type:'wall',k:T.ring?T.ring.k:ringK(H)};ev({k:'msg',t,s:'Your builders start turning the palisade into stone.',c:'good'});break}
+    if(a.op==='expand'){const type=T.ring?T.ring.type:'palisade';const old=ringSegs(t);const back={};for(const B of old){for(const[k,v]of Object.entries(BT[B.type].cost))back[k]=(back[k]||0)+Math.floor(v*.4);remBld(B.id);ev({k:'bx',id:B.id,f:0})}for(const k in back)T.stock[k]+=back[k];
+      const r=buildRing(t,type,T);ev({k:'msg',t,s:'The old wall comes down ('+costTxt(back)+' salvaged) and a bigger ring of '+r.placed+' sections goes up along your new border.',c:'good'});break}
+    break}
+  case 'demo':{const B=BLDS.get(a.id);if(!B||B.team!==t||B.type==='heart')return;if(TIME-B.lastHit<6){say('It\'s under attack.','bad');return}const f=B.prog<1?Math.max(.5,1-B.prog*.5):.5;const back={};const base=BT[B.type].cost||{};for(const k in base)back[k]=Math.floor(base[k]*f);
+    if(B.lvl&&UPG[B.type])for(let l=0;l<B.lvl;l++){const c=UPG[B.type][l].cost||{};for(const k in c)back[k]=(back[k]||0)+Math.floor(c[k]*.3)}for(const k in back)T.stock[k]+=back[k];
+    for(const u of UNITS.values()){if(u.hid===B.id){u.hid=0;u.dirty=1}if(u.in===B.id){u.in=0;u.dirty=1}}    ev({k:'bx',id:B.id,f:1});ev({k:'msg',t,s:'Pulled down the '+bName(B)+'. Got back '+(costTxt(back)||'nothing')+'.',c:'good'});remBld(B.id);if(T.mason&&T.mason.house===B.id)T.mason.house=0;break}
   case 'rmb':{const B=BLDS.get(a.id);if(!B||B.team!==t||!WALLISH.has(B.type))return;if(TIME-B.lastHit<6){say('It\'s under attack.','bad');return}const f=B.prog<1?1:.5;for(const k in BT[B.type].cost)T.stock[k]+=Math.floor(BT[B.type].cost[k]*f);ev({k:'bx',id:B.id,f:1});remBld(B.id);break}
   case 'hm':{const B=BLDS.get(a.id);if(B&&B.team===t)buildWork(B,1.25);break}
   case 'up':{const H=heartOf(t);if(!H||H.lvl>=2)return;const L=HEART_LV[H.lvl+1];if(H.prog<1){say('Finish building first.','bad');return}if(H.lvl===0&&tierOf(t)<1){say('Become a Village first: build 2 houses and a farm.','bad');return}if(L.need&&!hasB(t,L.need)){say('Needs a Smithy first.','bad');return}if(!costOk(T.stock,L.cost)){say('Not enough: '+costTxt(L.cost),'bad');return}
-    for(const k in L.cost)T.stock[k]-=L.cost[k];reBld(H);H.lvl++;H.max=bMax(H);H.prog=0;H.hp=Math.max(H.hp,L.hp*.25);bCells(H,i=>{BOCC[i]=H.id});bgIdx(H,true);H.dirty=1;
+    for(const k in L.cost)T.stock[k]-=L.cost[k];reBld(H);H.lvl++;H.max=bMax(H);H.prog=0;H.hp=Math.max(H.hp,L.hp*.25);bCells(H,i=>{BOCC[i]=H.id});bgIdx(H,true);if(NAV_ON)navBld(H,true);H.dirty=1;
     nearNodes(H.x,H.z,HEART_W[H.lvl],n=>{if(NHP[n]>0&&Math.abs(NX[n]-H.x)<HEART_W[H.lvl]/2+1&&Math.abs(NZ[n]-H.z)<HEART_W[H.lvl]/2+1)ev({k:'n',i:n,h:0})});
     ev({k:'msg',t:-1,s:`${T.name} is raising a ${L.n}!`,c:'ev'});break}
   case 'g':{if(a.n>=0&&a.n<NCOUNT&&NHP[a.n]>0){NHP[a.n]--;ev({k:'n',i:a.n,h:NHP[a.n]})}break}
-  case 'dep':{for(const r of RES)if(a.r[r]>0)T.stock[r]+=Math.min(a.r[r],PACK);break}
-  case 'hit':{const u=UNITS.get(a.id);if(u&&(hostile(t,u.team)||u.team===9)){dmgUnit(u,Math.min(a.d,a.lance?36:20),t,{t:'p',p:peer});if((a.lance||a.bash)&&!u.dead&&!isSiege(u.k)&&u.k!==17&&u.k!==10){const P=PLAYERS.get(peer);if(P){const dx=u.x-P.x,dz=u.z-P.z,d=Math.hypot(dx,dz)||1,k=a.lance?2.4:1.4;u.kbx=dx/d*k/.3;u.kbz=dz/d*k/.3;u.kbT=TIME+.3;u.stunT=TIME+(a.lance?.8:.6);u.swing=null;u.dirty=1}}}break}
+  case 'dep':{for(const r of RES)if(a.r[r]>0)T.stock[r]+=Math.min(a.r[r],80);break}
+  case 'hit':{const u=UNITS.get(a.id);if(u&&(hostile(t,u.team)||u.team===9)){dmgUnit(u,Math.min(a.d,a.lance?40:30),t,{t:'p',p:peer});if((a.lance||a.bash)&&!u.dead&&!isSiege(u.k)&&u.k!==17&&u.k!==10){const P=PLAYERS.get(peer);if(P){const dx=u.x-P.x,dz=u.z-P.z,d=Math.hypot(dx,dz)||1,k=a.lance?2.4:1.4;u.kbx=dx/d*k/.3;u.kbz=dz/d*k/.3;u.kbT=TIME+.3;u.stunT=TIME+(a.lance?.8:.6);u.swing=null;u.dirty=1}}}break}
   case 'call':{const P=PLAYERS.get(peer);if(!P)return;let h=null,bd=260*260;for(const u of UNITS.values())if(u.k===12&&u.team===t&&!u.led){const q=d2(u,P);if(q<bd){bd=q;h=u}}if(!h){say('None of your horses can hear you. Tame one or buy one at a Stable.','bad');return}
     if(h.inStall){const S=h.stall&&BLDS.get(h.stall.s);if(S){const d=bWorld(S,0,bFoot(S).d/2+1.6);h.x=d.x;h.z=d.z}}h.inStall=0;h.stall=null;h.led=peer;h.dirty=1;say('You whistle. A horse trots over to you.','good');break}
   case 'saddle':{const P=PLAYERS.get(peer);if(!P)return;let h=null,bd=1e12;for(const u of UNITS.values())if(u.k===12&&u.team===t){const q=d2(u,P)-(u.inStall?1e6:0);if(q<bd){bd=q;h=u}}if(!h){say('Your kingdom has no horses. Tame a wild one or buy one here.','bad');return}ev({k:'mount',p:peer,b:h.bard,c:h.coat|0,h:Math.round(h.hp),m:h.max,out:1});UNITS.delete(h.id);h.dead=1;ev({k:'rm',id:h.id});break}
-  case 'hitb':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team))dmgBld(B,Math.min(a.d,20)*.5,t);break}
+  case 'hitb':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team))dmgBld(B,Math.min(a.d,32)*.5,t);break}
   case 'torch':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team)&&T.stock.wood>=2){T.stock.wood-=2;B.burn=Math.max(B.burn,16);B.burnBy=t;B.dirty=1;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is on fire!`,c:'bad',x:B.x,z:B.z})}else if(T.stock.wood<2)say('A torch needs 2 wood in your stores.','bad');break}
   case 'catch':{const u=UNITS.get(a.id);if(!u||u.k!==12||u.team!==9)return;if(T.stock.food<5){say('You need 5 food in your stores to tame a horse.','bad');return}T.stock.food-=5;u.team=t;u.led=peer;u.dirty=1;u.hx=null;say('Tamed! The horse follows you. Ride it with R or lead it home.','good');break}
   case 'lead':{const u=UNITS.get(a.id);if(u&&u.k===12&&u.team===t){u.led=u.led===peer?null:peer;if(u.led&&u.inStall){const S=u.stall&&BLDS.get(u.stall.s);if(S){const d=bWorld(S,0,bFoot(S).d/2+1.6);u.x=d.x;u.z=d.z}}u.inStall=0;u.stall=null;u.hx=u.x;u.hz=u.z}break}
@@ -1039,19 +1115,21 @@ function handleAct(peer,a){
     const h=[...UNITS.values()].filter(u=>u.k===12&&u.team===t&&u.bard<tier).sort((x,y)=>d2(x,S)-d2(y,S))[0];if(!h){say('No horse to armour. Bring one home.','bad');return}if(!costOk(T.stock,c)){say('Not enough: '+costTxt(c),'bad');return}for(const k in c)T.stock[k]-=c[k];h.bard=tier;h.dirty=1;say(`A horse now wears ${BARD[tier].n.toLowerCase()}.`,'good');break}
   case 'breed':{if(T.breedT>0)return;if(T.horses<2){say('Breeding needs two horses.','bad');return}if(T.stock.food<30){say('Breeding needs 30 food.','bad');return}T.stock.food-=30;T.breedT=60;say('Your horses are breeding. A foal in about a minute.','good');break}
   case 'buy':{const S=[...BLDS.values()].find(B=>B.team===t&&B.type==='stable'&&B.prog>=1);if(!S)return;if(!costOk(T.stock,{food:40,gold:10})){say('A trader\'s horse costs 40 food and 10 gold.','bad');return}T.stock.food-=40;T.stock.gold-=10;mkU(12,t,S.x+rnd(-3,3),S.z+4);say('You bought a horse.','good');break}
-  case 'forge':{const K2=KIT.find(k=>k.id===a.item);if(!K2)return;if((K2.tier||0)>tierOf(t)){say(`${K2.n} unlocks at ${TIERN[K2.tier]}.`,'bad');return}if(K2.need&&!hasB(t,K2.need)){say('Needs a Smithy.','bad');return}if(!hasB(t,'smithy')&&!hasB(t,'barracks')){say('Needs a Barracks or a Smithy.','bad');return}const it=K2.cost;if(!costOk(T.stock,it)){say('Not enough: '+costTxt(it),'bad');return}for(const k in it)T.stock[k]-=it[k];ev({k:'gear',p:peer,i:a.item});break}
-  case 'shoot':{ev({k:'arw',a:a.a});break}
+  case 'forge':{const K2=KIT.find(k=>k.id===a.item);if(!K2)return;if((K2.tier||0)>tierOf(t)){say(`${K2.n} unlocks at ${TIERN[K2.tier]}.`,'bad');return}if(K2.need&&!hasB(t,K2.need)){say('Needs a Smithy.','bad');return}if(!K2.pack&&!hasB(t,'smithy')&&!hasB(t,'barracks')){say('Needs a Barracks or a Smithy.','bad');return}const it=K2.cost;if(!costOk(T.stock,it)){say('Not enough: '+costTxt(it),'bad');return}for(const k in it)T.stock[k]-=it[k];ev({k:'gear',p:peer,i:a.item});break}
+  case 'shoot':{ev({k:'arw',a:a.a,p:peer});break}
   case 'scout':{sendScout(t,peer,a);break}
   case 'rec':{recruit(t,peer,a.id,a.role,a.arm,say);break}
+  case 'hall':{hallAct(t,peer,a,say);break}
   case 'job':{setJob(t,a.from,a.to);break}
   case 'auto':{T.auto=!!a.on;break}
+  case 'foreman':{T.foreman=!!a.on;if(a.focus)T.focus=a.focus;if(T.foreman)foreman(T,true);break}
   case 'cmd':{command(t,peer,a);break}
   case 'flag':{T.flags=T.flags||[];const i=clamp(a.i|0,0,3);if(a.rm)T.flags[i]=null;else if(inTerr(t,a.x,a.z)||Math.hypot(a.x,a.z)<WS){T.flags[i]={x:r1(a.x),z:r1(a.z)}}break}
   case 'dis2':{const u=UNITS.get(a.id);if(u&&u.team===t&&(u.k>=2&&u.k<=6||u.k===13||u.k===14)){if(isCav(u.k)||u.mounted)mkU(12,t,u.x+1,u.z,{bard:u.bard});u.mounted=0;u.k=1;u.job='idle';u.owner=null;u.arm=0;u.max=UD[1].hp;u.hp=Math.min(u.hp,u.max);u.mode=null;u.tgt=null;u.dirty=1}break}
   case 'dip':{diplo(t,a.to,a.d,peer);break}
   case 'mv':{const B=BLDS.get(a.id);if(!B||B.team!==t)return;if(TIME-B.lastHit<8||B.burn>0){say('It\'s under attack — you can\'t move it now.','bad');return}for(const p of PLAYERS.values())if(p.in===B.id){say('Someone is inside it.','bad');return}
     const r=canPlace(t,B.type,a.x,a.z,a.rot|0,B.id);if(!r.ok){say(r.why,'bad');return}if(B.type==='heart'&&Math.hypot(a.x-B.x,a.z-B.z)>terrR(B)){say('Your banner can only move within your own land.','bad');return}
-    reBld(B);B.x=a.x;B.z=a.z;B.rot=a.rot|0;bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);const f=bFoot(B);nearNodes(B.x,B.z,Math.max(f.hw,f.hd)+1.5,n=>{if(NHP[n]>0&&bContains(B,NX[n],NZ[n],.8))ev({k:'n',i:n,h:0})});
+    reBld(B);B.x=a.x;B.z=a.z;B.rot=a.rot|0;bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);if(NAV_ON)navBld(B,true);const f=bFoot(B);nearNodes(B.x,B.z,Math.max(f.hw,f.hd)+1.5,n=>{if(NHP[n]>0&&bContains(B,NX[n],NZ[n],.8))ev({k:'n',i:n,h:0})});
     for(const u of UNITS.values())if(u.hid===B.id||u.in===B.id)clampIn(B,u,.6);B.crop=null;B.dirty=1;if(typeof bldMesh==='function')bldMesh(B);say(`${bName(B)} moved.`,'good');break}
   case 'bup':{const B=BLDS.get(a.id);if(!B||B.team!==t||B.type==='heart')return;const L=UPG[B.type]&&UPG[B.type][B.lvl|0];if(!L){say('It can\'t be improved any further.','bad');return}if(B.prog<1){say('Finish building it first.','bad');return}
     const H=heartOf(t);if(L.need&&(!H||H.lvl<L.need)){say(L.need===2?'Needs a Keep.':'Needs a Town Hall.','bad');return}if(!costOk(T.stock,L.cost)){say('Not enough: '+costTxt(L.cost),'bad');return}for(const k in L.cost)T.stock[k]-=L.cost[k];
@@ -1066,17 +1144,29 @@ function handleAct(peer,a){
   case 'forced':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team))ev({k:'msg',t:B.team,s:`${(MATCH.names&&MATCH.names[peer])||'An enemy'} has forced their way into your ${bName(B)}!`,c:'bad',x:B.x,z:B.z});break}
   case 'join':break}}
 function recruit(t,owner,id,role,arm,say=()=>{}){const T=TEAMS[t],R=ROLES[role]||SIEGE[role];if(!R)return false;if((R.tier||0)>tierOf(t)){say(`${R.n.endsWith('man')?R.n.slice(0,-3)+'men':R.n+'s'} unlock at ${TIERN[R.tier]}.`,'bad');return false}if(ARM[arm|0]&&(ARM[arm|0].tier||0)>tierOf(t)){say(`${ARM[arm|0].n} armour unlocks at ${TIERN[ARM[arm|0].tier]}.`,'bad');return false}if(SIEGE[role]){arm=0;if(!hasB(t,'workshop')){say('You need a finished Siege workshop.','bad');return false}}arm=arm|0;if(role==='guard')arm=Math.min(arm,1);
-  if(!SIEGE[role]&&!hasB(t,'barracks')){say('You need a finished Barracks.','bad');return false}
+  if(!SIEGE[role]&&role!=='medic'&&!hasB(t,'barracks')){say('You need a finished Barracks.','bad');return false}if(role==='medic'||role==='champion')arm=0;
   if(R.need&&!hasB(t,R.need)){say(`${R.n}s need a ${BT[R.need].n}.`,'bad');return false}if(arm===3&&!TEAMS[t].steel){say('Plate needs Steelworks (upgrade your Smithy).','bad');return false}if(ARM[arm].need==='smithy'&&!hasB(t,'smithy')){say('Mail needs a Smithy.','bad');return false}
   let u=id&&UNITS.get(id);if(!u||u.team!==t||u.k!==1){const L=[...UNITS.values()].filter(o=>o.team===t&&o.k===1);u=L.find(o=>o.job==='idle')||L.sort((a,b)=>(JOBS.indexOf(b.job)>5)-(JOBS.indexOf(a.job)>5))[0]||L[0]}
   if(!u){say('No settlers left to recruit.','bad');return false}
   const cost={};for(const c of[R.cost,ARM[arm].cost])for(const k in c)cost[k]=(cost[k]||0)+c[k];if(!costOk(T.stock,cost)){say('Not enough: '+costTxt(cost),'bad');return false}
-  let horse=null;if(R.horse){horse=[...UNITS.values()].filter(o=>o.k===12&&o.team===t&&!o.led).sort((a,b)=>b.bard-a.bard)[0];if(!horse){say(`A ${R.n.toLowerCase()} needs a horse. Tame one, buy one or breed one.`,'bad');return false}}
+  let horse=null;if(R.horse){const HL=[...UNITS.values()].filter(o=>o.k===12&&o.team===t&&!o.dead);horse=HL.filter(o=>!o.led).sort((a,b)=>b.bard-a.bard)[0]||HL.sort((a,b)=>b.bard-a.bard)[0];if(!horse){const P=PLAYERS.get(owner);say(P&&P.mount?`Your only horse is the one you're riding. Get off it (R) near your hall and try again, or buy one at the Stable.`:`A ${R.n.toLowerCase()} needs a horse. Tame one, buy one at the Stable or breed one.`,'bad');return false}if(horse.led)ev({k:'msg',p:horse.led,s:'The horse that was following you has gone to the new rider.',q:1})}
   for(const k in cost)T.stock[k]-=cost[k];if(horse){u.bard=horse.bard;UNITS.delete(horse.id);horse.dead=1;ev({k:'rm',id:horse.id})}
   u.k=R.k;u.arm=isSiege(R.k)?0:arm;u.max=Math.round((UD[u.k].hp*ARM[u.arm].hp+(isCav(u.k)?BARD[u.bard].hp:0))*hpMult(t,u.k));u.hp=u.max;u.stall=null;u.carry={};u.work=-1;u.job='idle';u.dirty=1;u.tgt=null;
   u.grp=null;if(role==='guard'){u.owner=null;u.mode='guard'}else if(role==='scout'){u.owner=owner;u.mode='idle'}else{u.owner=owner;const o=ownerPos(u);if(o){u.mode='follow';const any=[...UNITS.values()].find(q=>q.owner===owner&&q!==u&&q.form);u.form=any?any.form:'line'}else{u.mode='defend';u.form='line'}}
   if(isSoldier(u.k)){const key=u.owner+'|all';let G=GROUPS.get(key);if(!G){G={key,team:t,mode:u.mode==='follow'?'follow':'defend',ax:u.x,az:u.z,f:0,tx:null,tz:null,tf:0,born:TIME};const r=rallyFor(t);if(r&&G.mode==='defend'){G.ax=r.x;G.az=r.z;G.f=r.f}GROUPS.set(key,G)}u.grp=key;if(G.mode!=='follow'||ownerPos(u))u.mode=G.mode;if(G.mode==='hold'||G.mode==='march'){u.hx=G.tx;u.hz=G.tz;u.hf=G.tf}lastForm=0}
+  if(role==='medic'){u.field=1;u.home=0;u.grp=null;u.mode=ownerPos(u)?'follow':'defend';u.max=Math.round(UD[19].hp*1.3);u.hp=u.max}
+  if(role==='champion'){u.champ=1;u.arm=3;u.max=Math.round(UD[4].hp*ARM[3].hp*1.6*hpMult(t,4));u.hp=u.max}
   say(`${u.name||'A settler'} is now a ${R.n.toLowerCase()}${arm?' in '+ARM[arm].n.toLowerCase():''}.`,'good');return u}
+function foreman(T,now){const t=T.id,H=heartOf(t);if(!H)return;const settlers=[...UNITS.values()].filter(u=>u.team===t&&u.k===1&&!u.dead);const n=settlers.length;if(!n)return;
+  const building=[...BLDS.values()].filter(B=>B.team===t&&B.prog<1).length,farms=cntB(t,'farm',true);const want={};let left=n;const give=(j,k)=>{k=Math.max(0,Math.min(left,Math.round(k)));want[j]=(want[j]||0)+k;left-=k};
+  const F=T.focus||'bal',fx=r=>F===r?1.8:F==='bal'?1:.8;const fs=(T.stock.food>260?.08:T.stock.food>120?.16:.3)*fx('food');
+  give('food',n<4?1:0);give('build',building?Math.min(5,1+Math.floor(n/6)+Math.floor(building/6)):0);give('farm',Math.min(farms*3,n*fs*.8));give('food',Math.max(0,n*fs-(want.farm||0)-(want.food||0)));
+  give('wood',Math.max(1,n*(T.stock.wood>300?.14:.3)*fx('wood')));give('stone',n*(T.stock.stone>300?.05:.16)*fx('stone'));
+  if(tierOf(t)>=1){give('iron',n*(T.stock.iron>150?.04:.12)*fx('iron'));give('hunt',n>=7?1+n/(T.stock.leather>80?30:14):0)}if(H.lvl>=1)give('gold',Math.max(1,n*(T.stock.gold>60?.02:.06)*fx('gold')));
+  const pref=F==='bal'?'wood':F;give(pref,left);
+  const jc={};for(const u of settlers)jc[u.job]=(jc[u.job]||0)+1;let moves=0;
+  for(let pass=0;pass<(now?6:3);pass++){let over=null,under=null,ob=0,ub=0;for(const j of JOBS){const d=(jc[j]||0)-(want[j]||0);if(d>ob){ob=d;over=j}if(-d>ub){ub=-d;under=j}}if(!over||!under)break;setJob(t,over,under);jc[over]--;jc[under]=(jc[under]||0)+1;moves++}
+  T.jc=jc}
 function setJob(t,from,to){const L=[...UNITS.values()].filter(u=>u.team===t&&u.k===1&&(from==='any'?true:u.job===from));if(from==='any')L.sort((a,b)=>(a.job==='idle'?-1:0)-(b.job==='idle'?-1:0));const u=L[0];if(!u)return;u.job=to;u.work=-1;u.farm=0;u.bld=0;u.prey=0;u.dirty=1}
 function command(t,owner,a){const sel=a.sel||'all';const match=u=>u.team===t&&u.owner===owner&&isSoldier(u.k)&&(sel==='all'||(sel==='inf'&&(u.k===3||u.k===4))||(sel==='arch'&&u.k===5)||(sel==='cav'&&isCav(u.k))||(sel==='siege'&&isSiege(u.k)))&&!u.driver;
   const L=[...UNITS.values()].filter(match);if(!L.length)return;
@@ -1094,8 +1184,8 @@ function diplo(t,to,d,peer){if(to==null||!TEAMS[to]||to===t||!TEAMS[to].alive)re
   else if(d==='dec'){PROPS=PROPS.filter(p=>!(p.from===to&&p.to===t));ev({k:'msg',t:to,s:`${tName(t)} refused your truce.`,c:'bad'})}
   else if(d==='brk'){if(DIP[t][to]!==1)return;DIP[t][to]=DIP[to][t]=2;DIPT[t+'_'+to]=DIPT[to+'_'+t]=20;ev({k:'msg',t:-1,s:`${tName(t)} is breaking its truce with ${tName(to)}! War in 20 seconds.`,c:'bad'})}}
 /* ---------- match setup (everyone, deterministic) ---------- */
-function setupMatch(cfg){MATCH=cfg;TEAMS=cfg.teams.map((d,i)=>({id:i,slot:d.slot,name:d.name,c:d.c,css:d.css,bot:!!d.bot,diff:d.diff||'normal',alive:true,heart:0,stock:Object.fromEntries(RES.map(r=>[r,0])),pop:0,cap:0,army:0,horses:0,jc:{},growT:0,eatT:0,kills:0,lost:0,razed:0,auto:true,breedT:0,tech:{}}));{const hum=[...new Set(Object.values(cfg.assign||{}))].filter(t=>t>=0&&t<TEAMS.length).sort(()=>Math.random()-.5),rest=TEAMS.map(T=>T.id).filter(t=>!hum.includes(t)).sort(()=>Math.random()-.5);for(const t of[...hum,...rest].slice(0,2))TEAMS[t].mason={house:0}}CROWN=null;SHRINE.owner=-1;SHRINE.cap=-1;SHRINE.prog=0;CHESTS.length=0;BOULD.length=0;chestT=60;heartT=5;
-  DIP=TEAMS.map(()=>TEAMS.map(()=>0));genWorld(cfg.seed);
+function setupMatch(cfg){MATCH=cfg;TEAMS=cfg.teams.map((d,i)=>({id:i,slot:d.slot,name:d.name,c:d.c,css:d.css,bot:!!d.bot,diff:d.diff||'normal',alive:true,heart:0,stock:Object.fromEntries(RES.map(r=>[r,0])),pop:0,cap:0,army:0,horses:0,jc:{},growT:0,eatT:0,kills:0,lost:0,razed:0,auto:!!d.bot,breedT:0,tech:{}}));{const hum=[...new Set(Object.values(cfg.assign||{}))].filter(t=>t>=0&&t<TEAMS.length).sort(()=>Math.random()-.5),rest=TEAMS.map(T=>T.id).filter(t=>!hum.includes(t)).sort(()=>Math.random()-.5);for(const t of[...hum,...rest].slice(0,2))TEAMS[t].mason={house:0}}CROWN=null;SHRINE.owner=-1;SHRINE.cap=-1;SHRINE.prog=0;CHESTS.length=0;BOULD.length=0;chestT=60;heartT=5;
+  DIP=TEAMS.map(()=>TEAMS.map(()=>0));genWorld(cfg.seed);NAV_ON=false;navInit();NAV_ON=true;
   if(IS_HOST){for(const h of HERDS)for(let i=0;i<4;i++)mkU(12,9,h.x+rnd(-7,7),h.z+rnd(-7,7),{hx:h.x,hz:h.z});for(const h of DEERS)for(let i=0;i<4;i++)mkU(11,9,h.x+rnd(-6,6),h.z+rnd(-6,6),{hx:h.x,hz:h.z});
     for(const T of TEAMS)if(T.bot){const s=SLOTS[T.slot];mkU(0,T.id,s.x,s.z,{owner:'bot'+T.id})}}}
 
@@ -1109,7 +1199,7 @@ function stepBoulders(dt){for(let i=BOULD.length-1;i>=0;i--){const b=BOULD[i];b.
 function siegeAI(u,dt){if(u.driver){const P=PLAYERS.get(u.driver);if(!P||P.dead||P.spec){ev({k:'drive',p:u.driver,id:0});u.driver=null}else{u.x=P.x;u.z=P.z;u.face=P.face||0;u.spd=P.sp||0;return}}
   const D=UD[u.k],G=grpOf(u),H=heartOf(u.team);let ax=u.hx??u.x,az=u.hz??u.z,face=u.face,free=!(G&&G.ax!=null)&&u.mode!=='follow'&&!(H&&(u.mode==='defend'||!u.mode));
   if(G&&G.ax!=null){ax=G.ax;az=G.az;face=G.f}else if(u.mode==='follow'){const o=ownerPos(u);if(o){ax=o.x-Math.sin(o.face||0)*6;az=o.z-Math.cos(o.face||0)*6;face=o.face||0}}else if(H&&(u.mode==='defend'||!u.mode)){ax=H.x;az=H.z}
-  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;let best=null,bd=1e12;const R=u.k===16?reachOf(u):16;
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;let best=null,bd=1e12;const R=(u.k===16?reachOf(u):16)+(u.mode==='march'?24:u.mode==='follow'?8:0);
     if(G&&G.tb){const B=BLDS.get(G.tb);if(B&&hostile(u.team,B.team)&&Math.hypot(B.x-u.x,B.z-u.z)<R+30){best={t:'b',id:B.id};bd=0}}
     if(!best)nearBlds(u.x,u.z,R+6,B=>{if(!hostile(u.team,B.team)||B.type==='trap'||B.type==='bunker')return;const q=d2(B,u);if(q<bd&&q>(u.k===16?64:0)){bd=q;best={t:'b',id:B.id}}});
     if(!best&&u.k===16){let n=0;nearUnits(u.x,u.z,R,o=>{if(o.dead||o.in||o.hid||!hostile(u.team,o.team)||o.k>=11&&o.k!==14&&o.k!==15&&o.k!==16&&o.k!==18)return;const q=d2(o,u);if(q>64&&q<bd){bd=q;best={t:'u',id:o.id}}})}
@@ -1121,10 +1211,10 @@ function siegeAI(u,dt){if(u.driver){const P=PLAYERS.get(u.driver);if(!P||P.dead|
   const s=free?{x:ax,z:az}:slotPos(u,ax,az,face),far=Math.hypot(s.x-u.x,s.z-u.z);if(far>(free?3:.8))goTo(u,s.x,s.z,spdOf(u),dt,.6);else{u.spd=0;if(!free)u.face=lerpA(u.face,face,Math.min(1,dt*3))}}
 /* ---------- defences: ballistas, outposts, traps, boiling oil, banners ---------- */
 function shooters(B,dt){
-  if(B.type==='ballista'||B.type==='outpost'){B.cd=(B.cd||0)-dt;if(B.cd>0)return;const bal=B.type==='ballista',R=(bal?BT.ballista.range:BT.outpost.range)*(techOf(B.team).fletch?1.15:1);B.cd=bal?2.6:1.8;
+  if(B.type==='ballista'||B.type==='outpost'){B.cd=(B.cd||0)-dt;if(B.cd>0)return;const bal=B.type==='ballista',R=(bal?BT.ballista.range:BT.outpost.range)*(techOf(B.team).fletch?1.15:1)*(techOf(B.team).ssbolts?1.2:1);B.cd=bal?2.6:1.8;
     let best=null,bs=-1;nearUnits(B.x,B.z,R,o=>{if(o.dead||o.in||o.hid||!hostile(B.team,o.team)||o.k===11||(o.k===12&&o.team===9))return;const d=Math.hypot(o.x-B.x,o.z-B.z);if(d>R)return;const sc=(bal?(isSiege(o.k)?3:isCav(o.k)?2:1):1)*100-d;if(sc>bs){bs=sc;best=o}});
     if(!best)for(const p of PLAYERS.values()){if(p.dead||p.spec||p.in||!hostile(B.team,p.team))continue;if(Math.hypot(p.x-B.x,p.z-B.z)<R){best=p;break}}
-    if(best){const L=leadPt(best,B.x,B.z);fireArrow(B.x,B.z,L.x,L.z,B.team,(bal?34:6)*(techOf(B.team).fletch?1.2:1),{t:'b',id:B.id},R+8)}}
+    if(best){const L=leadPt(best,B.x,B.z);fireArrow(B.x,B.z,L.x,L.z,B.team,(bal?34:6)*(techOf(B.team).fletch?1.2:1)*(techOf(B.team).ssbolts?1.4:1),{t:'b',id:B.id},R+8)}}
   if(B.type==='trap'){nearUnits(B.x,B.z,3,o=>{if(B.hp<=0||o.dead||o.in||o.hid||!hostile(B.team,o.team)||o.k===11||o.k===12)return;if(bContains(B,o.x,o.z,.2)){dmgUnit(o,isCav(o.k)?65:45,B.team,{t:'b',id:B.id});o.slowT=TIME+4;B.hp=0}});
     for(const p of PLAYERS.values())if(B.hp>0&&!p.dead&&!p.spec&&!p.in&&hostile(B.team,p.team)&&bContains(B,p.x,p.z,.2)){dmgPlayer(p.peer,40,B.team);B.hp=0}
     if(B.hp<=0){ev({k:'msg',t:B.team,s:'One of your pit traps caught an enemy!',c:'good',q:1});ev({k:'bx',id:B.id,f:1});remBld(B.id)}}
@@ -1138,7 +1228,7 @@ function tierCheck(dt){if((tierT-=dt)>0)return;tierT=1;for(const T of TEAMS){if(
   const pl=n=>n.endsWith('man')?n.slice(0,-3)+'men':n+'s';const nw=[];for(const k of BUILD_ORDER)if(BT[k].tier===ti)nw.push(BT[k].n);for(const k in ROLES)if(ROLES[k].tier===ti)nw.push(pl(ROLES[k].n));for(const k in SIEGE)if(SIEGE[k].tier===ti)nw.push(pl(SIEGE[k].n));for(const K2 of KIT)if(K2.tier===ti&&!K2.ammo)nw.push(K2.n.toLowerCase());if(Object.values(TECH).some(X=>X.tier===ti))nw.push('research');
   ev({k:'msg',t:T.id,s:`You are now a ${TIERN[ti]}!`,sub:'Unlocked: '+nw.join(', ')+'.'+(ti<3?' Next: '+TIERHOW[ti+1].toLowerCase()+'.':'')})}}
 let villT=0;
-function village(dt){if((villT-=dt)>0)return;villT=20;for(const T of TEAMS){if(!T.alive||!T.heart)continue;if(T.mason&&!T.mason.done&&TIME>300&&(!T.mason.house||!BLDS.has(T.mason.house))){const hs=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);if(hs.length){T.mason.house=pick(hs).id;if(!T.bot)ev({k:'msg',t:T.id,s:'Your people whisper about a hooded stranger lodging in one of the houses…',c:'ev'})}}const houses=[],torches=[];let inf=[];for(const B of BLDS.values()){if(B.team!==T.id||B.prog<1)continue;if(B.type==='house')houses.push(B);else if(B.type==='torch')torches.push(B);else if(B.type==='infirm')inf.push(B)}
+function village(dt){if((villT-=dt)>0)return;villT=20;for(const T of TEAMS){if(!T.alive||!T.heart)continue;if(T.foreman&&!T.bot)foreman(T,false);if(T.mason&&!T.mason.done&&TIME>300&&(!T.mason.house||!BLDS.has(T.mason.house))){const hs=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);if(hs.length){T.mason.house=pick(hs).id;if(!T.bot)ev({k:'msg',t:T.id,s:'Your people whisper about a hooded stranger lodging in one of the houses…',c:'ev'})}}const houses=[],torches=[];let inf=[];for(const B of BLDS.values()){if(B.team!==T.id||B.prog<1)continue;if(B.type==='house')houses.push(B);else if(B.type==='torch')torches.push(B);else if(B.type==='infirm')inf.push(B)}
     const want=Math.min(14,1+Math.floor(houses.length*.8));const auto=torches.filter(B=>B.auto).length;if(auto<want){const H=heartOf(T.id);for(const S of[...houses,H].sort(()=>Math.random()-.5)){if(torches.some(o=>Math.hypot(o.x-S.x,o.z-S.z)<9))continue;const f=bFoot(S);let done=false;for(const side of[1,-1]){const p=bWorld(S,side*(f.w/2+.8),f.d/2+.9);const x=Math.round(p.x*2)/2,z=Math.round(p.z*2)/2;if(canPlace(T.id,'torch',x,z,0).ok){const B=makeBld('torch',T.id,x,z,0,1);B.auto=1;done=true;break}}if(done)break}}
     for(const I of inf){let has=false;for(const u of UNITS.values())if(u.k===19&&u.home===I.id){has=true;break}if(!has){const p=bWorld(I,0,bFoot(I).d/2+1.2);mkU(19,T.id,p.x,p.z,{home:I.id})}}}}
 // wounded people walk into an Infirmary
@@ -1146,11 +1236,34 @@ function seekHeal(u,dt){if(u.in&&u.healB){const B=BLDS.get(u.healB);if(!B){u.in=
   if(u.hp>u.max*.6||TIME-(u.lastHit||-99)<6||u.tgt)return false;if(u.k!==1&&!isSoldier(u.k)&&u.k!==2)return false;if(isSiege(u.k)||u.k===6||u.k===14)return false;const G=grpOf(u);if(G&&(G.mode==='march'||G.mode==='follow'))return false;
   if((u.hsT=(u.hsT||0)-dt)<=0){u.hsT=2;let best=null,bd=130*130;for(const B of BLDS.values())if(B.type==='infirm'&&B.team===u.team&&B.prog>=1){const q=d2(B,u);if(q<bd){bd=q;best=B}}u.hgo=best?best.id:0}
   const B=u.hgo&&BLDS.get(u.hgo);if(!B)return false;const dp=bWorld(B,0,bFoot(B).d/2+.8);if(goTo(u,dp.x,dp.z,UD[u.k].spd,dt,1.2)){u.in=B.id;u.healB=B.id;const p=bWorld(B,rnd(-1.5,1.5),rnd(-1,1));u.x=p.x;u.z=p.z;u.dirty=1}return true}
-function healerAI(u,dt){const I=BLDS.get(u.home);if(!I){killUnit(u,null,null);return}
+function healerAI(u,dt){if(u.field){fieldMedic(u,dt);return}const I=BLDS.get(u.home);if(!I){killUnit(u,null,null);return}
   if((u.scan=(u.scan||0)-dt)<=0){u.scan=1;let best=null,bs=1;nearUnits(I.x,I.z,45,o=>{if(o.team!==u.team||o.dead||o.in||o.hid||o.hp>=o.max||o===u||o.k===12||isSiege(o.k))return;let foe=false;nearUnits(o.x,o.z,12,q=>{if(!foe&&hostile(u.team,q.team)&&q.k!==11&&q.k!==12)foe=true});if(foe)return;const r=o.hp/o.max;if(r<bs){bs=r;best=o}});u.patient=best?best.id:0}
   const o=u.patient&&UNITS.get(u.patient);if(o&&!o.dead&&o.hp<o.max){if(goTo(u,o.x,o.z,UD[19].spd,dt,1.6)){u.spd=0;u.face=Math.atan2(o.x-u.x,o.z-u.z);o.hp=Math.min(o.max,o.hp+5*dt);o.dirty=1;u.atkT=.3;u.work=1}return}
   for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&P.hp<P.max&&Math.hypot(P.x-u.x,P.z-u.z)<2.5&&(u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:5})}
   const dp=bWorld(I,1.5,bFoot(I).d/2+1.4);if(goTo(u,dp.x,dp.z,UD[19].spd*.7,dt,1))u.spd=0}
+/* field medics: walk with their lord (or the nearest friendly soldiers) and patch up the wounded */
+function fieldMedic(u,dt){const o=ownerPos(u);let ax=null,az=null;
+  if(o&&u.mode==='follow'){ax=o.x-Math.sin(o.face||0)*4.5;az=o.z-Math.cos(o.face||0)*4.5}
+  else if((u.anT=(u.anT||0)-dt)<=0||!u.anc){u.anT=2;let best=null,bd=1e12;for(const q of UNITS.values()){if(q.team!==u.team||q===u||q.dead||!(isSoldier(q.k)||q.k===2))continue;const d=d2(q,u);if(d<bd){bd=d;best=q}}u.anc=best?best.id:0}
+  if(ax==null){const q=u.anc&&UNITS.get(u.anc);if(q){ax=q.x-2;az=q.z-2}else{const H=heartOf(u.team);if(H){ax=H.x+2;az=H.z+3}}}
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;let best=null,bs=.97;const cx=ax??u.x,cz=az??u.z;nearUnits(cx,cz,16,q=>{if(q.team!==u.team||q.dead||q.in||q.hid||q.hp>=q.max||q===u||q.k===12||isSiege(q.k))return;const r=q.hp/q.max;if(r<bs){bs=r;best=q}});u.patient=best?best.id:0;
+    u.pp=null;for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&P.hp<P.max*.97&&Math.hypot(P.x-cx,P.z-cz)<16){if(!best||P.hp/P.max<bs){u.pp=P.peer;u.patient=0}break}}
+  const P=u.pp&&PLAYERS.get(u.pp);
+  if(P&&!P.dead&&P.hp<P.max){if(goTo(u,P.x,P.z,UD[19].spd*1.1,dt,2)){u.spd=0;u.face=Math.atan2(P.x-u.x,P.z-u.z);u.atkT=.3;if((u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:6})}}return}
+  const q=u.patient&&UNITS.get(u.patient);if(q&&!q.dead&&q.hp<q.max){if(goTo(u,q.x,q.z,UD[19].spd*1.1,dt,1.6)){u.spd=0;u.face=Math.atan2(q.x-u.x,q.z-u.z);q.hp=Math.min(q.max,q.hp+6*dt);q.dirty=1;u.atkT=.3}return}
+  if(ax!=null){if(Math.hypot(ax-u.x,az-u.z)>2.5)goTo(u,ax,az,UD[19].spd*(o?1.15:1),dt,1.5);else u.spd=0}else u.spd=0}
+/* ---------- the hall's own powers ---------- */
+const TRADEV={wood:1,stone:1,food:1,iron:2.5,leather:2,gold:5,starsteel:14};
+function hallAct(t,peer,a,say){const T=TEAMS[t],H=heartOf(t);if(!T||!H||H.prog<1){say('You need a finished hall.','bad');return}
+  if(a.op==='bell'){if(TIME<(T.bellCd||0)){say('The bell can ring again in '+Math.ceil(T.bellCd-TIME)+'s.','bad');return}T.bellT=TIME+50;T.bellCd=TIME+180;ev({k:'msg',t,s:'The bell rings! Every settler grabs a tool and fights for 50 seconds.',c:'gold',big:1});ev({k:'bell',x:H.x,z:H.z});return}
+  if(a.op==='feast'){const c={food:60+T.pop*2,gold:6};if(TIME<(T.feastT||0)){say('The feast is still going.','bad');return}if(!costOk(T.stock,c)){say('A feast needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];T.feastT=TIME+180;T.growT=99;ev({k:'msg',t,s:'A feast in the hall! For three minutes settlers work 25% faster and newcomers arrive twice as quickly.',c:'good',big:1});return}
+  if(a.op==='hire'){const c={food:30,gold:8};if(T.pop>=T.cap){say('No room: build more houses first.','bad');return}if(!costOk(T.stock,c)){say('Hiring needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];const n=Math.min(3,T.cap-T.pop);for(let i=0;i<n;i++){const u=mkU(1,t,H.x+rnd(-3,3),H.z+bFoot(H).hd+2+rnd(0,2),{job:'idle'});if(T.auto)u.job=pick(['wood','food','stone']);T.pop++}ev({k:'msg',t,s:`${n} settler${n>1?'s':''} answered your call and wait at the banner.`,c:'good'});return}
+  if(a.op==='fix'){const B=BLDS.get(a.id);if(!B||B.team!==t||B.prog<1||B.hp>=B.max)return;const n=B.max-B.hp,c={wood:Math.max(1,Math.ceil(n/30)),stone:Math.ceil(n/45)};if(!costOk(T.stock,c)){say('Mending needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];B.hp=B.max;B.burn=0;B.dirty=1;say(bName(B)+' mended.','good');return}
+  if(a.op==='repair'){const L=[...BLDS.values()].filter(B=>B.team===t&&B.prog>=1&&B.hp<B.max);let need=0;for(const B of L)need+=B.max-B.hp;if(!need){say('Nothing needs mending.');return}const c={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};if(!costOk(T.stock,c)){say('Mending everything needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];for(const B of L){B.hp=B.max;B.dirty=1;B.burn=0}ev({k:'msg',t,s:`${L.length} building${L.length>1?'s':''} mended.`,c:'good'});return}
+  if(a.op==='trade'){const f=a.from,to=a.to;if(!TRADEV[f]||!TRADEV[to]||f===to)return;const give=Math.max(1,Math.round(a.n||10));if((T.stock[f]||0)<give){say('Not enough '+f+'.','bad');return}const rate=H.lvl>=2?.85:H.lvl>=1?.7:.55;const got=Math.floor(give*TRADEV[f]/TRADEV[to]*rate);if(got<1){say('Trade more than that.','bad');return}T.stock[f]-=give;T.stock[to]=(T.stock[to]||0)+got;say(`Traded ${give} ${f} for ${got} ${to}.`,'good');return}
+  if(a.op==='rally'){T.rally={x:+a.x,z:+a.z};say('Rally point set: new soldiers gather there.','good');return}}
+function militiaAI(u,dt){const H=heartOf(u.team);if(!H)return false;if((u.scan=(u.scan||0)-dt)<=0){u.scan=.5;u.tgt=findFoe(u,28,false)||null;if(u.tgt){const o=tgtObj(u.tgt);if(!o||Math.hypot(o.x-H.x,o.z-H.z)>terrR(H)+20)u.tgt=null}}
+  const o=tgtObj(u.tgt);if(o&&u.tgt.t!=='b'){u.anim|=4;attack(u,u.tgt,o,dt);return true}return false}
 function updHeartland(dt){shrT-=dt;if(shrT<=0){shrT=.5;const near=new Set();nearUnits(0,0,16,o=>{if(o.team<8&&!o.dead&&!o.hid&&o.k!==12&&Math.hypot(o.x,o.z)<16)near.add(o.team)});for(const p of PLAYERS.values())if(!p.dead&&!p.spec&&p.team>=0&&p.team<8&&Math.hypot(p.x,p.z)<16)near.add(p.team);
     if(near.size===1){const t=[...near][0];if(SHRINE.owner!==t){if(SHRINE.cap!==t){SHRINE.cap=t;SHRINE.prog=0}SHRINE.prog+=.5/25;if(SHRINE.prog>=1){const was=SHRINE.owner;SHRINE.owner=t;SHRINE.prog=1;ev({k:'msg',t:-1,s:`${tName(t)} has taken the Shrine of the Old Kings!`,c:'gold',big:1});if(was>=0)ev({k:'msg',t:was,s:'You have lost the Shrine!',c:'bad'})}}}
     else if(near.size===0&&SHRINE.owner<0&&SHRINE.prog>0)SHRINE.prog=Math.max(0,SHRINE.prog-.01)}
@@ -1392,7 +1505,7 @@ const pIdx=peer=>MATCH?Object.keys(MATCH.assign).indexOf(peer):-1;
 const ownIdx=u=>u.owner&&!u.owner.startsWith('bot')?pIdx(u.owner)+1:0;
 const isMine=u=>u.mir?u.oi>0&&u.oi===pIdx(MYPEER)+1:u.owner===MYPEER;
 function encU(u){return enc(u.id,3)+encX(u.x)+encX(u.z)+encF(u.face)+enc(u.animF|0,1)+enc(u.hp/u.max*63,1)+enc(u.team,1)+enc(u.k,1)+enc(gearOf(u),1)+enc(ownIdx(u),1)}
-function encB(B){return enc(B.id,3)+enc(BTYPES.indexOf(B.type),1)+enc(B.team,1)+encX(B.x)+encX(B.z)+enc(B.rot,1)+enc(B.hp/B.max*63,1)+enc(B.prog*63,1)+enc((B.lvl|0)+(B.burn>0?4:0),1)}
+function encB(B){return enc(B.id,3)+enc(BTYPES.indexOf(B.type),1)+enc(B.team,1)+encX(B.x)+encX(B.z)+enc(B.rot,1)+enc(B.hp/B.max*63,1)+enc(B.prog*63,1)+enc((B.lvl|0)+(B.burn>0?4:0)+(B.ring?8:0),1)}
 /* ---------- host broadcasting ---------- */
 let snapT=0,bldT=0,tmT=0,evT=0,startT=0,rr=0,rrb=0,snapN=0;
 const FASTNET=()=>NET.mode==='peer'||NET.mode==='local';
@@ -1406,9 +1519,9 @@ function hostNet(dt){if(NET.mode==='solo'||!NET.game){EVQ.length=0;return}snapT-
   if(tmT<=0){tmT=1;gEmit('tm',teamMsg())}
   if(evT<=0&&EVQ.length){evT=FASTNET()?.04:.2;let batch=[],len=0;for(const e of EVQ){const j=JSON.stringify(e);if(len+j.length>3500){gEmit('ev',{e:batch});batch=[];len=0}batch.push(e);len+=j.length+1}if(batch.length)gEmit('ev',{e:batch});EVQ.length=0}
   if(startT<=0){startT=4;MATCH.t=+TIME.toFixed(1);gEmit('start',MATCH)}}
-function teamMsg(){return{t:+TIME.toFixed(2),sd:SUDDEN?1:0,o:OVER,d:DIP,pr:PROPS.map(p=>[p.from,p.to]),T:TEAMS.map(T=>[T.alive?1:0,T.heart,RES.map(r=>Math.floor(T.stock[r])),T.pop,T.cap,T.army,T.horses,T.jc,T.kills,T.lost,T.razed,T.auto?1:0,T.breedT>0?Math.ceil(T.breedT):0,T.starve|0,Object.keys(T.tech||{}),T.steel?1:0,T.stalls|0,T.scap|0,(T.flags||[]).map(f=>f?[f.x,f.z]:0),T.hidden?1:0,T.mason&&!T.mason.done?T.mason.house:0,T.bunker|0,T.stash?RES.map(r=>T.stash[r]|0):0]),cr:CROWN?[CROWN.t,+(CROWN.at-TIME).toFixed(1)]:0,sh:[SHRINE.owner,SHRINE.cap,+SHRINE.prog.toFixed(2)],ch:CHESTS.map(c=>[c.id,c.x,c.z])}}
-function applyTm(m){TIME=m.t;SUDDEN=!!m.sd;if(m.o&&!OVER){OVER=m.o}DIP=m.d;PROPS=m.pr.map(p=>({from:p[0],to:p[1]}));
-  m.T.forEach((a,i)=>{const T=TEAMS[i];if(!T)return;const wasAlive=T.alive;T.alive=!!a[0];T.heart=a[1];RES.forEach((r,j)=>T.stock[r]=a[2][j]);T.pop=a[3];T.cap=a[4];T.army=a[5];T.horses=a[6];T.jc=a[7]||{};T.kills=a[8];T.lost=a[9];T.razed=a[10];T.auto=!!a[11];T.breedT=a[12];T.starve=a[13];T.tech={};for(const k of(a[14]||[]))T.tech[k]=1;T.steel=!!a[15];T.stalls=a[16]|0;T.scap=a[17]|0;T.flags=(a[18]||[]).map(f=>f?{x:f[0],z:f[1]}:null);T.hidden=a[19]|0;T.mason=a[20]?{house:a[20]}:null;T.bunker=a[21]|0;T.stash=a[22]?Object.fromEntries(RES.map((r,i)=>[r,a[22][i]])):null});CROWN=m.cr?{t:m.cr[0],at:TIME+m.cr[1]}:null;if(m.sh){SHRINE.owner=m.sh[0];SHRINE.cap=m.sh[1];SHRINE.prog=m.sh[2]}if(m.ch){CHESTS.length=0;for(const c of m.ch)CHESTS.push({id:c[0],x:c[1],z:c[2]})}}
+function teamMsg(){return{t:+TIME.toFixed(2),o:OVER,d:DIP,pr:PROPS.map(p=>[p.from,p.to]),T:TEAMS.map(T=>[T.alive?1:0,T.heart,RES.map(r=>Math.floor(T.stock[r])),T.pop,T.cap,T.army,T.horses,T.jc,T.kills,T.lost,T.razed,T.auto?1:0,T.breedT>0?Math.ceil(T.breedT):0,T.starve|0,Object.keys(T.tech||{}),T.steel?1:0,T.stalls|0,T.scap|0,(T.flags||[]).map(f=>f?[f.x,f.z]:0),T.hidden?1:0,T.mason&&!T.mason.done?T.mason.house:0,T.bunker|0,T.stash?RES.map(r=>T.stash[r]|0):0,T.ring?[T.ring.type==='wall'?1:0,T.ring.k]:0,T.foreman?1:0,T.focus||'bal',T.bellCd>TIME?Math.ceil(T.bellCd-TIME):0,T.feastT>TIME?Math.ceil(T.feastT-TIME):0]),cr:CROWN?[CROWN.t,+(CROWN.at-TIME).toFixed(1)]:0,sh:[SHRINE.owner,SHRINE.cap,+SHRINE.prog.toFixed(2)],ch:CHESTS.map(c=>[c.id,c.x,c.z])}}
+function applyTm(m){TIME=m.t;if(m.o&&!OVER){OVER=m.o}DIP=m.d;PROPS=m.pr.map(p=>({from:p[0],to:p[1]}));
+  m.T.forEach((a,i)=>{const T=TEAMS[i];if(!T)return;const wasAlive=T.alive;T.alive=!!a[0];T.heart=a[1];RES.forEach((r,j)=>T.stock[r]=a[2][j]);T.pop=a[3];T.cap=a[4];T.army=a[5];T.horses=a[6];T.jc=a[7]||{};T.kills=a[8];T.lost=a[9];T.razed=a[10];T.auto=!!a[11];T.breedT=a[12];T.starve=a[13];T.tech={};for(const k of(a[14]||[]))T.tech[k]=1;T.steel=!!a[15];T.stalls=a[16]|0;T.scap=a[17]|0;T.flags=(a[18]||[]).map(f=>f?{x:f[0],z:f[1]}:null);T.hidden=a[19]|0;T.mason=a[20]?{house:a[20]}:null;T.bunker=a[21]|0;T.stash=a[22]?Object.fromEntries(RES.map((r,i)=>[r,a[22][i]])):null;T.ring=a[23]?{type:a[23][0]?'wall':'palisade',k:a[23][1]}:null;T.foreman=!!a[24];T.focus=a[25]||'bal';T.bellCd=a[26]|0;T.feastT=a[27]|0;if(T.pend){if(performance.now()-T.pend.t<2500)Object.assign(T,T.pend.v);else T.pend=null}});CROWN=m.cr?{t:m.cr[0],at:TIME+m.cr[1]}:null;if(m.sh){SHRINE.owner=m.sh[0];SHRINE.cap=m.sh[1];SHRINE.prog=m.sh[2]}if(m.ch){CHESTS.length=0;for(const c of m.ch)CHESTS.push({id:c[0],x:c[1],z:c[2]})}}
 function sendNodeSync(){let s='';for(let i=0;i<NCOUNT;i++)if(NHP[i]!==N0[i]){s+=enc(i,3)+enc(NHP[i],1);if(s.length>3600){gEmit('nsync',{d:s});s=''}}if(s)gEmit('nsync',{d:s});for(const B of BLDS.values())B.dirty=1;for(const u of UNITS.values())u.dirty=1}
 /* ---------- client: applying host messages ---------- */
 const CLK={off:null};function clkSample(hostT){const o=hostT-performance.now()/1000;if(CLK.off==null||o>CLK.off)CLK.off=o;else CLK.off+=(o-CLK.off)*.05}
@@ -1420,7 +1533,7 @@ function applyBld(m){const s=m.d;for(let i=0;i+15<=s.length;i+=15){const id=dec(
     let B=BLDS.get(id);const lvl=lb&3,burn=lb&4?1:0;
     if(B&&(B.lvl!==lvl||Math.abs(B.x-x)>.02||Math.abs(B.z-z)>.02||B.rot!==rot)){remBld(id);B=null}
     if(!B){B={id,type,team,x,z,rot,lvl,prog,hp:hpF,max:1,burn};addBld(B)}
-    const stage=(B.prog>=.999)!==(prog>=.999);B.hp=hpF;B.max=1;B.prog=prog>=.985?1:prog;B.burn=burn;B.team=team;if(stage&&typeof bldMesh==='function')bldMesh(B)}}
+    const stage=(B.prog>=.999)!==(prog>=.999);B.hp=hpF;B.max=1;B.prog=prog>=.985?1:prog;B.burn=burn;B.ring=lb&8?1:0;B.team=team;if(stage&&typeof bldMesh==='function')bldMesh(B)}}
 /* events (host applies its own, clients apply received) */
 function applyEv(e,local){switch(e.k){
   case 'n':if(!local&&e.h>NHP[e.i]&&e.h<N0[e.i])break;NHP[e.i]=e.h;setNodeVis(e.i,e.h>0);if(local&&e.h<=0){const rg=[450,720,900,0,NT.bush.regrow*1.3,0][NTP[e.i]];if(rg)REGROW.push([e.i,TIME+rg*(.8+Math.random()*.4)])}break;
@@ -1433,7 +1546,7 @@ function applyEv(e,local){switch(e.k){
   case 'gear':if(e.p===MYPEER)gotGear(e.i);break;
   case 'crop':{const B=BLDS.get(e.id);if(B)cropOf(B)[e.i]=e.t;break}
   case 'intel':if(e.t===MYTEAM&&e.d){const first=!INTEL[e.of];INTEL[e.of]={t:e.seen!=null?e.seen:TIME,d:e.d,lay:e.lay||[]};const r=2;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const a=clamp(Math.floor((e.d.x+WS)/20)+i,0,89),b=clamp(Math.floor((e.d.z+WS)/20)+j,0,89);EXP[b*90+a]=1}if(first||e.f){toast(`Scout report on ${tName(e.of)}: ${intelLine(e.d)}`,'ev');sfx.ok()}}break;
-  case 'arw':arrowFx(e.a);break;
+  case 'arw':if(e.p!==MYPEER)arrowFx(e.a);break;
   case 'boul':boulderFx(e.a,e.t);break;
   case 'tobunker':if(e.p===MYPEER){const B=BLDS.get(e.id);if(B){if(ME.mount){ME.mount=0}goInside(B,true);closePanel()}}break;
   case 'tp':if(e.p===MYPEER){ME.in=0;clearInterior&&clearInterior();ME.x=e.x;ME.z=e.z;toast('You crawl out of the tunnel far from home. Raise a new banner (E) when you are ready.','gold')}break;
@@ -1443,10 +1556,11 @@ function applyEv(e,local){switch(e.k){
   case 'oil':oilFx(e.x,e.z);break;
   case 'chest':{const i=CHESTS.findIndex(c=>c.id===e.id);if(i>=0&&!local)CHESTS.splice(i,1);break}
   case 'drive':if(e.p===MYPEER){ME.drive=e.id;if(e.id)toast('You take the controls. Click to strike or fire · E to climb out.','good');else ME.drive=0}break;
-  case 'done':{const Bd=BLDS.get(e.id);if(Bd&&Bd.type==='farm'&&!local)cropOf(Bd).fill(TIME-CROPT*.5)}if(e.t===MYTEAM){const B=BLDS.get(e.id);if(B){toast(`${bName(B)} finished.`,'good');sfx.build()}}if(BLDS.get(e.id)&&typeof bldMesh==='function')bldMesh(BLDS.get(e.id));break;
+  case 'nogate':if(e.t===MYTEAM)toast('Some of your people can\'t find a way through your fences. Add a gate so they can get in and out.','bad');break;
+  case 'done':{const Bd=BLDS.get(e.id);if(Bd&&Bd.type==='farm'&&!local)cropOf(Bd).fill(TIME-CROPT*.5)}if(e.t===MYTEAM){const B=BLDS.get(e.id);if(B&&!BT[B.type].wall&&B.type!=='torch'){toast(`${bName(B)} finished.`,'good');sfx.build()}else if(B)sfx.build()}if(BLDS.get(e.id)&&typeof bldMesh==='function')bldMesh(BLDS.get(e.id));break;
   case 'elim':{const T=TEAMS[e.t];if(e.fake&&T){T.hidden=1;T.heart=0}else if(T)T.alive=false;if(e.fake&&e.t===MYTEAM&&!ME.watch){banner('Your hall has fallen…','…but you made it to the secret bunker. The world thinks you are dead.',6);sfx.boom();break}banner(`${tName(e.t)} has fallen`,e.by!=null&&e.by<8?`Conquered by ${tName(e.by)}`:'Its heart was destroyed',4);sfx.boom();if(e.t===MYTEAM&&!ME.watch)iFell();break}
   case 'win':OVER={win:e.t,t:TIME};showEnd(e.t);break;
-  case 'sudden':banner('Sudden death','Every kingdom\'s heart now crumbles. The last one standing rules.',6);sfx.horn();break}}
+  case 'bell':{if(typeof tone==='function'){tone(880,.4,'sine',.05);setTimeout(()=>tone(660,.5,'sine',.05),300)}break}}}
 const quietSeen={};function quietMsg(s){const now=performance.now();if(quietSeen[s]&&now-quietSeen[s]<20000)return true;quietSeen[s]=now;return false}
 function netClientWire(room){
   room.on('snap',m=>{if(!IS_HOST&&MATCH)applySnap(m.data)});
@@ -1482,12 +1596,12 @@ let chipT=0,warnedNet=0;function netChip(dt){if((chipT-=dt)>0)return;chipT=.5;co
   const q=ms==null?'':ms<110?'good':ms<230?'ok':'bad';el.className='ping '+q;el.innerHTML=`<i></i>${ms==null?(IS_HOST?'Hosting':'…'):Math.round(ms)+' ms'}${route?' · '+route:''}`;el.title=IS_HOST?'Worst ping among your friends':'Round trip to the host';
   if(q==='bad'&&!warnedNet&&TIME>20){warnedNet=1;toast(route==='Via relay server'?'Your connection is going through a relay server, so fights may feel delayed. On the same Wi-Fi, or with a better signal, you get a direct link.':'High ping to the host. Fights may feel delayed.','warn')}}
 function pushPresence(dt){pushPos(dt);netChip(dt);if(!NET.game)return;presT-=dt;if(presT>0)return;presT=FASTNET()&&MATCH?.25:.15;
-  const p={nm:ME.name,tm:ME.watch?-1:MYTEAM,p:[Math.round(ME.x*10),Math.round(ME.z*10),Math.round(ME.face*100),ME.anim|0,Math.round(ME.sp*10)],hp:Math.round(ME.hp),mx:ME.max,mt:ME.mount|0,dd:ME.dead?1:0,sp:ME.spec?1:0,w:ME.wpn|0,in:ME.in|0,sh:ME.shield|0,ar:ME.armr|0,dv:ME.drive|0,hd:Math.round((ME.mount?ME.hd:ME.face)*100),hc:ME.hcoat|0,rt:PING?Math.round(PING):0};
+  const p={nm:ME.name,tm:ME.watch?-1:MYTEAM,p:[Math.round(ME.x*10),Math.round(ME.z*10),Math.round(ME.face*100),ME.anim|0,Math.round(ME.sp*10)],hp:Math.round(ME.hp),mx:ME.max,mt:ME.mount|0,dd:ME.dead?1:0,sp:ME.spec?1:0,w:ME.wpn|0,in:ME.in|0,sh:ME.shield|0,ar:ME.armr|0,dv:ME.drive|0,hd:Math.round((ME.mount?ME.hd:ME.face)*100),hc:ME.hcoat|0,tl:ME.tl|0,rt:PING?Math.round(PING):0};
   const s=JSON.stringify(p);if(s===lastPres)return;lastPres=s;NET.game.presence(p).catch(()=>{})}
 function readPlayers(){if(!NET.game){PLAYERS.set(MYPEER,mePlayer());return}const seen=new Set([MYPEER]);PLAYERS.set(MYPEER,mePlayer());
   for(const pe of NET.game.peers()){if(pe.sameTab||pe.peer===MYPEER)continue;const pr=pe.presence||{};if(!pr.p)continue;seen.add(pe.peer);let P=PLAYERS.get(pe.peer);const team=MATCH&&MATCH.assign[pe.peer]!=null?MATCH.assign[pe.peer]:(pr.tm|0);
     if(!P){P={peer:pe.peer,x:pr.p[0]/10,z:pr.p[1]/10,rx:pr.p[0]/10,rz:pr.p[1]/10};PLAYERS.set(pe.peer,P)}
-    const fresh=P.posAt&&performance.now()/1000-P.posAt<.6;P.name=String(pr.nm||'Player').slice(0,20);P.team=team;if(!fresh){P.tx=pr.p[0]/10;P.tz=pr.p[1]/10;P.face=pr.p[2]/100;P.anim=pr.p[3];P.sp=(pr.p[4]||0)/10}P.rtt=pr.rt|0;if(!fresh){P.hp=pr.hp;P.dead=!!pr.dd}P.max=pr.mx||100;P.mount=pr.mt|0;P.spec=!!pr.sp;P.wpn=clamp(pr.w|0,0,WPN.length-1);P.in=pr.in|0;P.drive=pr.dv|0;if(!fresh)P.hd=(pr.hd!=null?pr.hd:pr.p[2])/100;P.hc=pr.hc|0;P.sh=pr.sh|0;P.armr=pr.ar|0;
+    const fresh=P.posAt&&performance.now()/1000-P.posAt<.6;P.name=String(pr.nm||'Player').slice(0,20);P.team=team;if(!fresh){P.tx=pr.p[0]/10;P.tz=pr.p[1]/10;P.face=pr.p[2]/100;P.anim=pr.p[3];P.sp=(pr.p[4]||0)/10}P.rtt=pr.rt|0;if(!fresh){P.hp=pr.hp;P.dead=!!pr.dd}P.max=pr.mx||100;P.mount=pr.mt|0;P.spec=!!pr.sp;P.wpn=clamp(pr.w|0,0,WPN.length-1);P.in=pr.in|0;P.drive=pr.dv|0;if(!fresh)P.hd=(pr.hd!=null?pr.hd:pr.p[2])/100;P.hc=pr.hc|0;P.sh=pr.sh|0;P.armr=pr.ar|0;P.tl=pr.tl|0;
     if(Math.hypot(P.x-P.tx,P.z-P.tz)>20){P.x=P.tx;P.z=P.tz}}
   for(const k of [...PLAYERS.keys()])if(!seen.has(k))PLAYERS.delete(k)}
 function interpPlayers(dt){const now=performance.now()/1000;for(const P of PLAYERS.values()){if(P.peer===MYPEER||P.tx==null)continue;
@@ -1524,7 +1638,7 @@ function netTestHtml(res){const csp=CSPV.find(v=>/connect-src|default-src/.test(
 
 /* ---------- unit + player visuals ---------- */
 const VIS=new Map();   // unit id -> {rig,horse,key}
-const ARMC=[0x8d8d92,0x8a6a4a,0xa9b1b9,0xd2d8de];
+const ARMC=[0x8d8d92,0x8a6a4a,0xa9b1b9,0xd2d8de,0xa58ad8];
 const HORSEC=[0x7a5a3c,0x5b4334,0x9c7b5a,0xd8d2c6,0x3c3230,0xb08a5a];
 const BARDC=[null,0x8a6442,0xa9b1b9];
 function teamC(t){return t<8&&TEAMS[t]?TEAMS[t].c:t===8?0x55505a:0x9aa3ad}
@@ -1585,9 +1699,9 @@ function drawUnits(dt){const R=VIEW*zoom*1.25+12;
   for(const [id,V] of VIS)if(!UNITS.has(id))dropVis(id)}
 /* players */
 const PVIS=new Map();
-function drawPlayers(dt){for(const P of PLAYERS.values()){const me=P.peer===MYPEER;let V=PVIS.get(P.peer);const key=P.team+'|'+(P.mount||0)+'|'+(P.wpn|0)+'|'+(P.sh|0)+'|'+(P.armr|0)+'|'+(P.hc|0);
+function drawPlayers(dt){for(const P of PLAYERS.values()){const me=P.peer===MYPEER;let V=PVIS.get(P.peer);const tl=me?(ME.tl|0):(P.tl|0);const key=P.team+'|'+(P.mount||0)+'|'+(P.wpn|0)+'|'+(P.sh|0)+'|'+(P.armr|0)+'|'+(P.hc|0)+'|'+tl;
     if(V&&V.key!==key){killRig(V.rig);if(V.horse)killHorse(V.horse);if(V.lbl)V.lbl.remove();PVIS.delete(P.peer);V=null}
-    if(!V){V={key,rig:makeRig(ARMC[P.armr|0]||PLAYER_C,{hat:'crown',tool:(WPN[P.wpn|0]||WPN[0]).tool,cape:teamC(P.team)})};teamify(V.rig,P.team,1);if(P.sh){addShield(V.rig,teamC(P.team))}if(P.mount)V.horse=makeHorse(HORSEC[(P.hc|0)%HORSEC.length],{cloth:BARDC[P.mount-1]||teamC(P.team),mane:0x2e2622});
+    if(!V){V={key,rig:makeRig(ARMC[P.armr|0]||PLAYER_C,{hat:'crown',tool:tl?['','axe','pick','sickle'][tl]:(WPN[P.wpn|0]||WPN[0]).tool,cape:teamC(P.team)})};teamify(V.rig,P.team,1);if(P.sh){addShield(V.rig,teamC(P.team))}if(P.mount)V.horse=makeHorse(HORSEC[(P.hc|0)%HORSEC.length],{cloth:BARDC[P.mount-1]||teamC(P.team),mane:0x2e2622});
       if(!me){V.lbl=document.createElement('div');V.lbl.className='lbl';V.lbl.style.background=TEAMS[P.team]?TEAMS[P.team].css:'#fff';V.lbl.style.color='#fff';V.lbl.textContent=P.name;$('#labels').appendChild(V.lbl)}
       if(me){for(const m of V.rig.core){const x=new THREE.Mesh(m.geometry,XRAY);x.renderOrder=9;m.add(x)}}PVIS.set(P.peer,V)}
     const vis=!P.spec&&!(me?ME.drive:P.drive)&&(!P.dead||Math.floor(performance.now()/120)%2===0)&&(me||!(P.in)||P.in===ME.in);V.rig.root.visible=vis;if(V.horse)V.horse.root.visible=vis;
@@ -1903,7 +2017,8 @@ function hurtMe(d,byTeam,peer,sx,sz,arw){if(ME.dead||ME.spec||!MATCH||OVER)retur
 function dieMe(byTeam){if(ME.drive){act({k:'drive',id:ME.drive});ME.drive=0}SPEC.x=ME.x;SPEC.z=ME.z;SPEC.follow=null;ME.dead=true;ME.hp=0;ME.deadT=10;ME.in=0;ME.force=null;const lost=packN();ME.pack={};if(ME.mount){act({k:'dis',x:ME.x,z:ME.z,b:ME.mount-1,c:ME.hcoat|0,h:Math.round(ME.hhp),run:1});ME.mount=0}
   $('#dead').hidden=false;$('#dead').innerHTML=`You fell${byTeam!=null?' to '+esc(tName(byTeam)):''}.<br><small style="font-weight:500;color:#66645f">Back on your feet in <span id="deadS">10</span>s${lost?' · your pack was lost':''}<br>Fly around with WASD · Tab follows a kingdom · F finds the fighting</small>`}
 function iFell(){SPEC.x=ME.x;SPEC.z=ME.z;GHOST=null;$('#dead').hidden=true;startWatch(true);banner('Your kingdom has fallen','Watch the rest of the war: WASD to fly · Tab follows a kingdom · F finds the fighting',7)}
-function gotGear(i){const K2=KIT.find(k=>k.id===i);if(!K2)return;sfx.coin();
+const packCap=()=>PACKS[ME.packLv||0];
+function gotGear(i){const K2=KIT.find(k=>k.id===i);if(!K2)return;sfx.coin();if(K2.tool){ME.tools=ME.tools||{};ME.tools[K2.tool]=Math.max(ME.tools[K2.tool]||0,K2.lv);toast(K2.n+' ready. It comes out by itself when you '+(K2.tool==='axe'?'chop trees.':'mine rock and ore.'),'good');return}if(K2.edge){ME.edge=1;toast('Starsteel edge: every weapon you carry now hits 40% harder.','good');return}if(K2.pack){ME.packLv=Math.max(ME.packLv||0,K2.pack);toast(K2.n+': you can now carry '+packCap()+'.','good');return}
   if(K2.arm){if(K2.arm>ME.armr){ME.armr=K2.arm;ME.max=PL_HP[ME.armr];ME.hp=Math.min(ME.max,ME.hp+40)}toast(`${K2.n} on. You can take more hits.`,'good');return}
   if(i==='arrows'){ME.arrows+=20;toast('+20 arrows.','good');return}if(i==='lance'){ME.wpns[5]=1;ME.wpn=5;toast('Lance in hand. Mount up and gallop (Shift) into enemies. Q switches weapons.','good');return}if(i==='shield'){ME.shield=1;toast('Shield ready: hold right mouse to block.','good');return}
   const w=WPN.findIndex(x=>x.id===i);if(w>=0){ME.wpns[w]=1;ME.wpn=w;if(i==='bow')ME.arrows+=20;toast(`You now carry a ${WPN[w].n.toLowerCase()}. Q switches weapons.`,'good')}}
@@ -1941,7 +2056,7 @@ function hintFor(t){if(!t)return null;switch(t.k){
   case 'inside':return['Door',(t.B.team===MYTEAM||allied(MYTEAM,t.B.team)?'Inside the ':'You broke into the ')+bName(t.B)+' · walk out the door to leave'];
   case 'spot':return['E',t.sp.k==='npc'?`Talk to the ${t.sp.name}`:t.sp.k==='bed'?'Rest in the bed':t.sp.k==='look'?'Climb up and look out':`Look at ${t.sp.name}`];
   case 'crop':return['Click',t.ripe?'Harvest the wheat (+3 food)':'Not ripe yet'];
-  case 'node':return['Click',NT[t.tp].label+(packN()>=PACK?' — your pack is full':'')];
+  case 'node':return['Click',NT[t.tp].label+(packN()>=packCap()?' — your pack is full':'')];
   case 'hammer':return['Click',(t.B.prog<1?'Build the ':'Repair the ')+bName(t.B)];
   case 'smash':return['Click','Smash the '+bName(t.B)+' · F to torch it']}}
 function goInside(B,quiet){ME.in=B.id;LOOK=false;const p=bWorld(B,0,bFoot(B).d/2-1.3);ME.x=p.x;ME.z=p.z;ME.face=bFoot(B).a+Math.PI;if(!quiet)toast(`Inside the ${bName(B)}. Safe from arrows, but if it falls you get hurt.`);sfx.build()}
@@ -1991,14 +2106,15 @@ function primary(fresh){if(ME.dead||ME.spec||ME.atkCd>0||GHOST||panelOpen()||map
   else if(!TOUCH)ME.face=Math.atan2(mouse.gx-ME.x,mouse.gz-ME.z);
   if(ME.block){if(!fresh)return;if(TIME<(ME.bashT||0)){toast('Shield bash ready in '+Math.ceil(ME.bashT-TIME)+'s.');return}ME.bashT=TIME+2.5;ME.atkCd=.6;ME.atkT=.3;ME.bashFx=.25;sfx.hit();for(const h of meleeFoes(2,.5).slice(0,2)){if(h.o.u){act({k:'hit',id:h.o.u.id,d:2,bash:1});h.o.u.hitT=.25}else actTo({k:'hitp',p:h.o.P.peer,d:2})}return}const W=WPN[ME.wpn];
   if(W.id==='jav'){if(ME.in){toast('No room to throw in here.','bad');ME.atkCd=.6;return}if(ME.javs<=0){toast('Out of javelins — make more at a Barracks or Smithy.','bad');ME.atkCd=.8;return}throwJav(W);return}
-  if(W.ranged){if(ME.in){toast('No room to draw a bow in here.','bad');ME.atkCd=.6;return}if(ME.arrows<=0){toast('Out of arrows — make more at a Barracks or Smithy, or press Q for another weapon.','bad');ME.atkCd=.8;return}shoot(W);return}
+  if(W.ranged){if(ME.in){toast('No room to draw a bow in here.','bad');ME.atkCd=.6;return}if(ME.arrows<=0){toast('Out of arrows — make more at a Barracks or Smithy, or press Q for another weapon.','bad');ME.atkCd=.8;return}if(!ME.drawing){ME.drawing=true;ME.drawT=0}return}
   // swing: work (chop/build/harvest) when no enemy is close in front, otherwise a real swing that has to connect
   const reach=W.reach+(ME.mount?.5:0);const near=meleeFoes(reach+1.2,.15);const w0=workTarget();
-  if(near.length||!w0||w0.k==='smash'){ME.atkCd=W.cd;ME.atkT=.3;ME.swing={t:.15,W,dmg:W.dmg*(ME.mount?1.3:1)*rnd(.9,1.1),smash:w0&&w0.k==='smash'?w0.B:null};tone(220,.05,'triangle',.02,-80);return}
+  if(near.length||!w0||w0.k==='smash'){ME.atkCd=W.cd;ME.atkT=.3;ME.swing={t:.15,W,dmg:W.dmg*(ME.mount?1.3:1)*(ME.edge?1.4:1)*rnd(.9,1.1),smash:w0&&w0.k==='smash'?w0.B:null};tone(220,.05,'triangle',.02,-80);return}
   const w=workTarget();
-  if(w&&w.k==='node'){if(packN()>=PACK){toast('Your pack is full. Drop it at your banner or a storehouse.','bad');ME.atkCd=.6;return}ME.atkCd=.55*(NT[w.tp].slow||1);ME.workT=.35;ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const r=NT[w.tp].res;ME.pack[r]=(ME.pack[r]||0)+1;act({k:'g',n:w.n});
-    if(!IS_HOST){NHP[w.n]=Math.max(0,NHP[w.n]-1);if(NHP[w.n]<=0)setNodeVis(w.n,false)}sfx.chop();pop3(ME.x,ME.z,'+1 '+r);return}
-  if(w&&w.k==='crop'){ME.atkCd=.5;ME.workT=.35;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=PACK){toast('Your pack is full.','bad');return}act({k:'harv',id:w.B.id,i:w.i});if(!IS_HOST)cropOf(w.B)[w.i]=TIME;sfx.chop();pop3(p.x,p.z,'+3 food');return}
+  if(w&&w.k==='node'){if(packN()>=packCap()){toast('Your pack is full. Drop it at your banner or a storehouse.','bad');ME.atkCd=.6;return}const tool=w.tp==='tree'?'axe':w.tp==='bush'?null:'pick',TL=tool?((ME.tools||{})[tool]||0):0;ME.tl=tool==='axe'?1:tool==='pick'?2:0;ME.tlT=TIME+1.6;
+    ME.atkCd=.55*(NT[w.tp].slow||1)*[1,.75,.6,.5][TL];ME.workT=.35;ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const r=NT[w.tp].res;const amt=Math.max(1,Math.min(TL>=3?3:TL>=1?2:1,packCap()-packN()));ME.pack[r]=(ME.pack[r]||0)+amt;act({k:'g',n:w.n});
+    if(!IS_HOST){NHP[w.n]=Math.max(0,NHP[w.n]-1);if(NHP[w.n]<=0)setNodeVis(w.n,false)}sfx.chop();pop3(ME.x,ME.z,'+'+amt+' '+r);return}
+  if(w&&w.k==='crop'){ME.atkCd=.5;ME.workT=.35;ME.tl=3;ME.tlT=TIME+1.6;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=packCap()){toast('Your pack is full.','bad');return}act({k:'harv',id:w.B.id,i:w.i});if(!IS_HOST)cropOf(w.B)[w.i]=TIME;sfx.chop();pop3(p.x,p.z,'+3 food');return}
   if(w&&w.k==='hammer'){ME.atkCd=.5;ME.workT=.35;ME.face=Math.atan2(w.B.x-ME.x,w.B.z-ME.z);act({k:'hm',id:w.B.id});sfx.build();return}
 }
 function meleeFoes(r,minDot){const fx=Math.sin(ME.face),fz=Math.cos(ME.face),out=[];
@@ -2021,17 +2137,27 @@ function updMyArrows(dt){for(let i=MYARW.length-1;i>=0;i--){const a=MYARW[i];let
   a.m.position.set(a.x,1.4+Math.sin(Math.min(1,a.born/a.R)*Math.PI)*1.6,a.z);if(hit){if(hit!=='end')sfx.hit();scene.remove(a.m);MYARW.splice(i,1)}}}
 const MYJAV=[];
 function throwJav(W){ME.javs--;ME.atkCd=W.cd;ME.atkT=.35;const R=W.reach*(ME.mount?1.3:1);let tx=mouse.gx,tz=mouse.gz;const dx=tx-ME.x,dz=tz-ME.z,d=Math.hypot(dx,dz)||1;if(d>R){tx=ME.x+dx/d*R;tz=ME.z+dz/d*R}const dd=Math.min(d,R),T=Math.max(.35,dd/22);
-  const m=new THREE.Mesh(ARROWG,M(0x6b4f35));m.scale.set(1.4,1.4,1.6);scene.add(m);MYJAV.push({x0:ME.x,z0:ME.z,tx,tz,t:0,T,m,dmg:W.dmg*(ME.mount?1.25:1)});
+  const m=new THREE.Mesh(ARROWG,M(0x6b4f35));m.scale.set(1.4,1.4,1.6);scene.add(m);MYJAV.push({x0:ME.x,z0:ME.z,tx,tz,t:0,T,m,dmg:W.dmg*(ME.mount?1.25:1)*(ME.edge?1.4:1)});
   const a=[+ME.x.toFixed(1),+ME.z.toFixed(1),+tx.toFixed(1),+tz.toFixed(1)];if(!IS_HOST)act({k:'shoot',a});else EVQ.push({k:'arw',a});sfx.thwip()}
 function updJav(dt){for(let i=MYJAV.length-1;i>=0;i--){const j=MYJAV[i];j.t+=dt;const k=Math.min(1,j.t/j.T);const x=j.x0+(j.tx-j.x0)*k,z=j.z0+(j.tz-j.z0)*k,y=1.5+Math.sin(k*Math.PI)*3;j.m.position.set(x,y,z);j.m.rotation.y=Math.atan2(j.tx-j.x0,j.tz-j.z0);j.m.rotation.x=(k-.5)*1.2;
   if(k>=1){scene.remove(j.m);MYJAV.splice(i,1);const r=2.8;let hits=0;for(const u of UNITS.values()){if(uInside(u)||(u.k===12&&u.team===9))continue;if(!(hostile(MYTEAM,u.team)||u.k===11))continue;const q=Math.hypot(u.x-j.tx,u.z-j.tz);if(q<r){act({k:'hit',id:u.id,d:+(j.dmg*(q<1?1:.6)).toFixed(1)});u.hitT=.25;hits++}}
     for(const P of PLAYERS.values()){if(P.peer===MYPEER||P.dead||P.spec||P.in||P.drive||!hostile(MYTEAM,P.team))continue;const q=Math.hypot(P.x-j.tx,P.z-j.tz);if(q<r){actTo({k:'hitp',p:P.peer,d:+(j.dmg*(q<1?1:.6)).toFixed(1)});hits++}}
     nearBlds(j.tx,j.tz,3,B=>{if(hostile(MYTEAM,B.team)&&bContains(B,j.tx,j.tz,1))act({k:'hitb',id:B.id,d:+(j.dmg*.4).toFixed(1)})});if(typeof oilFx==='function')dustFx(j.tx,j.tz);if(hits)sfx.hit()}}}
 function shoot(W){ME.arrows--;ME.atkCd=W.cd;ME.atkT=.35;const fx=Math.sin(ME.face),fz=Math.cos(ME.face),R=W.reach;
-  const m=new THREE.Mesh(ARROWG,M(0x5a4030));m.rotation.y=ME.face;scene.add(m);MYARW.push({x:ME.x,z:ME.z,dx:fx,dz:fz,left:R,born:0,R,dmg:+(W.dmg*rnd(.9,1.1)).toFixed(1),m});
-  const a=[+ME.x.toFixed(1),+ME.z.toFixed(1),+(ME.x+fx*R).toFixed(1),+(ME.z+fz*R).toFixed(1)];if(!IS_HOST)act({k:'shoot',a});else EVQ.push({k:'arw',a});sfx.thwip()}
+  const m=new THREE.Mesh(ARROWG,M(0x5a4030));m.rotation.y=ME.face;scene.add(m);MYARW.push({x:ME.x,z:ME.z,dx:fx,dz:fz,left:R,born:0,R,dmg:+(W.dmg*(ME.edge?1.4:1)*rnd(.9,1.1)).toFixed(1),m});
+  const a=[+ME.x.toFixed(1),+ME.z.toFixed(1),+(ME.x+fx*R).toFixed(1),+(ME.z+fz*R).toFixed(1)];act({k:'shoot',a});sfx.thwip()}
+// bows: hold to draw, the line on the ground shows how far it will fly, let go to loose one arrow
+const DRAW_MAX=1.1;let AIMLINE=null;
+function bowAim(){if(kbAim()){const T=kbTarget(30,.55);if(T)return{x:T.x,z:T.z,lock:1};return{x:ME.x+Math.sin(ME.face)*20,z:ME.z+Math.cos(ME.face)*20}}if(TOUCH)return{x:ME.x+Math.sin(ME.face)*20,z:ME.z+Math.cos(ME.face)*20};return{x:mouse.gx,z:mouse.gz}}
+function drawBow(dt){const W=WPN[ME.wpn];if(!AIMLINE){AIMLINE=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}));AIMLINE.visible=false;scene.add(AIMLINE)}
+  if(!ME.drawing||ME.dead||!W.ranged||W.id==='jav'){ME.drawing=false;AIMLINE.visible=false;return}
+  const A=bowAim();ME.face=Math.atan2(A.x-ME.x,A.z-ME.z);const c=Math.min(1,ME.drawT/DRAW_MAX),R=W.reach*(.5+.6*c);
+  if(holdAtk()&&!panelOpen()&&!mapOpen()){ME.drawT=Math.min(DRAW_MAX,ME.drawT+dt);AIMLINE.visible=true;const L=R;AIMLINE.scale.set(.12+c*.1,.04,L);AIMLINE.position.set(ME.x+Math.sin(ME.face)*L/2,.08,ME.z+Math.cos(ME.face)*L/2);AIMLINE.rotation.y=ME.face;AIMLINE.material.color.setHex(c>=1?0xffd54a:0xffffff);return}
+  ME.drawing=false;AIMLINE.visible=false;if(ME.arrows<=0)return;ME.arrows--;ME.atkCd=.35;ME.atkT=.3;const fx=Math.sin(ME.face),fz=Math.cos(ME.face);
+  const m=new THREE.Mesh(ARROWG,M(0x5a4030));m.rotation.y=ME.face;scene.add(m);MYARW.push({x:ME.x,z:ME.z,dx:fx,dz:fz,left:R,born:0,R,dmg:+(W.dmg*(ME.edge?1.4:1)*(.5+.8*c)*rnd(.92,1.08)).toFixed(1),m});
+  const a=[+ME.x.toFixed(1),+ME.z.toFixed(1),+(ME.x+fx*R).toFixed(1),+(ME.z+fz*R).toFixed(1)];act({k:'shoot',a});sfx.thwip();if(c>=1)pop3(ME.x,ME.z,'Full draw!')}
 /* per-frame */
-function updMe(dt){if(!MATCH)return;ME.atkCd-=dt;ME.atkT=Math.max(0,(ME.atkT||0)-dt);ME.workT=Math.max(0,(ME.workT||0)-dt);ME.hitT=Math.max(0,ME.hitT-dt);ME.team=MYTEAM;
+function updMe(dt){if(ME.in&&!BLDS.has(ME.in))ME.in=0;if(ME.tl&&TIME>(ME.tlT||0))ME.tl=0;if(!MATCH)return;ME.atkCd-=dt;ME.atkT=Math.max(0,(ME.atkT||0)-dt);ME.workT=Math.max(0,(ME.workT||0)-dt);ME.hitT=Math.max(0,ME.hitT-dt);ME.team=MYTEAM;
   if(ME.spec){ME.anim=0;ME.sp=0;return}
   if(ME.dead){ME.deadT-=dt;const s=$('#deadS');if(s)s.textContent=Math.max(0,Math.ceil(ME.deadT));if(ME.deadT<=0){$('#dead').hidden=true;spawnMe()}ME.anim=0;return}
   if(ME.in&&!BLDS.has(ME.in)){ME.in=0;ME.force=null}
@@ -2061,7 +2187,7 @@ function updMe(dt){if(!MATCH)return;ME.atkCd-=dt;ME.atkT=Math.max(0,(ME.atkT||0)
   if(ME.chestT>0){const C=CHESTS.find(c=>c.id===ME.chestId);if(!C||Math.hypot(C.x-ME.x,C.z-ME.z)>3.2){ME.chestT=0}else{ME.chestT-=dt;anim|=4;if(ME.chestT<=0){act({k:'chest',id:C.id});sfx.coin()}}}
   if(mouse.down&&!TOUCH)primary();else if(keys[' ']&&!GHOST&&!panelOpen()&&!mapOpen())primary();
   if(ME.mount&&TOUCH===false&&kbAim()&&!couch)ME.face=lerpA(ME.face,ME.hd,Math.min(1,dt*6));
-  updKbRing();
+  updKbRing();drawBow(dt);if(ME.drawing)anim|=32;
   // forcing a door
   if(ME.force){const B=BLDS.get(ME.force.id);if(!B||bDist(B,ME.x,ME.z)>2.6){ME.force=null}else{ME.force.t+=dt;anim|=4;ME.face=Math.atan2(B.x-ME.x,B.z-ME.z);if(Math.floor(ME.force.t*2)!==Math.floor((ME.force.t-dt)*2))sfx.hit();
     if(ME.force.t>=ME.force.T){ME.force=null;goInside(B,true);act({k:'forced',id:B.id});toast(`You burst into the ${bName(B)}!`,'gold')}}}
@@ -2116,8 +2242,9 @@ addEventListener('keydown',e=>{if(!MATCH&&hallKey(e,true))return;const k=e.key.t
   if(mapOpen()&&mapKey(e,k))return;
   if(k==='='||k==='+'||k==='-'||k==='_'){zoom=clamp(zoom*(k==='-'||k==='_'?1.12:.89),.65,specOn()?4.5:2);resize();return}
   keys[k]=true;if(e.repeat)return;if(specKey(k,e))return;if(ME.spec&&!['m','p','h'].includes(k))return;
-  if(k==='e')interact();else if(k===' '||k==='enter'){e.preventDefault();if(GHOST)placeGhost(true);else if(PICK){pickAt(ME.x+Math.sin(ME.face)*12,ME.z+Math.cos(ME.face)*12)}else if(k===' ')primary()}else if(k==='r'){if(GHOST){GHOST.rot=(GHOST.rot+(e.shiftKey?7:1))%8;GHOST.userRot=1}else rideKey()}
+  if(k==='e')interact();else if(k===' '||k==='enter'){e.preventDefault();if(GHOST)placeGhost(true);else if(PICK){pickAt(ME.x+Math.sin(ME.face)*12,ME.z+Math.cos(ME.face)*12)}else if(k===' ')primary(true)}else if(k==='r'){if(GHOST){GHOST.rot=(GHOST.rot+(e.shiftKey?7:1))%8;GHOST.userRot=1}else rideKey()}
   else if(k==='c'){if(ME.shield&&!ME.dead&&!ME.spec)ME.block=true;else toast('You need a shield to block. Get one at a Smithy or Barracks.')}
+  else if(k==='x'&&!GHOST){const B=hoverBld();if(!B||B.team!==MYTEAM||B.type==='heart'){toast('Point at (or stand next to) one of your buildings, then press X twice to pull it down.');return}if(ME.demoAsk===B.id&&TIME-ME.demoT<4){act({k:'demo',id:B.id});ME.demoAsk=0;sfx.hit()}else{ME.demoAsk=B.id;ME.demoT=TIME;toast('Pull down the '+bName(B)+'? Press X again to confirm.')}}
   else if(k==='x'&&GHOST&&WALLISH.has(GHOST.type)){let hit=null,bd=5;nearBlds(GHOST.x,GHOST.z,8,B=>{if(B.team!==MYTEAM||!WALLISH.has(B.type))return;const d=bDist(B,GHOST.x,GHOST.z);if(d<bd){bd=d;hit=B}});if(hit){act({k:'rmb',id:hit.id});sfx.hit();if(GHOST.chain&&Math.hypot(hit.x-GHOST.x,hit.z-GHOST.z)<BT[hit.type].w)GHOST.chain=null}else toast('No section here to remove.')}else if(k==='f')torchKey();else if(k==='q')cycleWpn();else if(k==='u')upgradeKey();else if(k==='g'){if(GHOST)cancelGhost();else startMove(hoverBld())}
   else if(k==='b'){cancelGhost();openPanel(pBuild)}else if(k==='t')openPanel(pTown);else if(k==='v')openPanel(pArmy);else if(k==='p')openPanel(pKings);else if(k==='h')openPanel(pHelp);else if(k==='m'){if(PICK&&PICK.kind==='march'){PICK=null;$('#pickTip').hidden=true;openMap('march');return}mapOpen()?closeMap():openMap()}
   else if(k>='1'&&k<='5'){const mode=['follow','hold','defend','march','patrol'][+k-1];armyCmd(mode)}});
@@ -2138,22 +2265,43 @@ if(TOUCH){const J=$('#joy');J.addEventListener('touchstart',e=>{const t=e.change
 
 /* ---------- panels ---------- */
 let PFN=null,PACTS=[],PST={};
-function openPanel(fn){if(!MATCH||ME.spec&&fn!==pKings&&fn!==pHelp)return;PFN=fn;PST={};PHTML='';renderPanel();$('#panelWrap').hidden=false;if(kbAim()){const b=$('#panel').querySelector('button:not([disabled]):not(.x)');if(b)b.focus({preventScroll:true})}}
+function openPanel(fn){if(!MATCH||ME.spec&&fn!==pKings&&fn!==pHelp)return;if(!OPENING_BLD)PSEL=null;PFN=fn;PST={};PHTML='';renderPanel();$('#panelWrap').hidden=false;if(kbAim()){const b=$('#panel').querySelector('button:not([disabled]):not(.x):not(.tab)');if(b)b.focus({preventScroll:true})}}
 function closePanel(){$('#panelWrap').hidden=true;PFN=null}
-let PHTML='';function renderPanel(){if(!PFN)return;PACTS=[];const h='<button class="x" data-x="1" aria-label="Close">×</button>'+PFN();if(h===PHTML&&!$('#panelWrap').hidden)return;PHTML=h;const sc=$('#panel').scrollTop;
-  const bs=[...$('#panel').querySelectorAll('button')];const fi=bs.indexOf(document.activeElement);$('#panel').innerHTML=h;$('#panel').scrollTop=sc;if(fi>=0){const nb=$('#panel').querySelectorAll('button');const b=nb[Math.min(fi,nb.length-1)];if(b)b.focus({preventScroll:true})}}
+let PSEL=null,OPENING_BLD=false;
+const pend=(T,v)=>{T.pend={t:performance.now(),v:{...(T.pend&&performance.now()-T.pend.t<2500?T.pend.v:{}),...v}}};
+const BOOK=()=>[['Build',pBuild,'B'],['Town',pTown,'T'],['Army',pArmy,'V'],['Gear',pSmithy,''],['Research',pResearch,''],['Kingdoms',pKings,'P'],['Help',pHelp,'H']];
+function bookTabs(){const L=BOOK();if(!L.some(b=>b[1]===PFN))return'';return'<div class="tabs">'+L.map(([n,fn,k])=>{PACTS.push(()=>openPanel(fn));return`<button class="tab${fn===PFN?' on':''}" data-a="${PACTS.length-1}">${n}${k?` <kbd>${k}</kbd>`:''}</button>`}).join('')+'</div>'+progressStrip()}
+function progressStrip(){const T=myT();if(!T)return'';const H=heartOf(MYTEAM),ti=T.heart?tierOf(MYTEAM):-1;let hs=0,fs=0;for(const B of BLDS.values())if(B.team===MYTEAM&&B.prog>=1){if(B.type==='house')hs++;if(B.type==='farm')fs++}
+  const L1=HEART_LV[1],L2=HEART_LV[2];const steps=[
+   {n:'Banner',done:ti>=0,how:'Walk somewhere good and press E to raise your banner.',gives:'Your land, a few settlers'},
+   {n:'Village',done:ti>=1,how:`Build 2 houses (${hs}/2) and a farm (${fs}/1).`,gives:'Barracks, palisades, storehouses, watchtowers'},
+   {n:'Town Hall',done:ti>=2,how:`Upgrade your hall in Town (${costTxt(L1.cost)}).`,gives:'Smithy, stable, siege, stone walls, swords, lances'},
+   {n:'Keep',done:ti>=3,how:`Build a Smithy, then upgrade your hall (${costTxt(L2.cost)}).`,gives:'Catapults, ballistas, plate, steel tools'},
+   {n:'Victory',done:false,how:'Destroy every other kingdom\'s hall. A kingdom whose hall falls is out for good.',gives:''}];
+  const idle=(T.jc&&T.jc.idle)||0;const wait=idle&&T.heart?`<div class="next" style="background:#eef6ff;border-color:#a9c8ea"><b>${idle} settler${idle>1?'s are':' is'} waiting at your banner for a job.</b> <span>Use + next to a job in Town (T), or switch on the Foreman.</span></div>`:'';
+  const cur=steps.findIndex(s=>!s.done);return wait+'<div class="road">'+steps.map((s,i)=>`<span class="st${s.done?' done':i===cur?' cur':''}">${s.done?'✓ ':''}${s.n}</span>`).join('<i>›</i>')+'</div>'+(cur>=0?`<div class="next"><b>Next:</b> ${steps[cur].how}${steps[cur].gives?` <span>Unlocks: ${steps[cur].gives}.</span>`:''}</div>`:'')}
+function demoRow(B){if(!B||!BLDS.has(B.id)||B.team!==MYTEAM||B.type==='heart')return'';const f=B.prog<1?Math.max(.5,1-B.prog*.5):.5;const back={};for(const[k,v]of Object.entries(BT[B.type].cost||{}))back[k]=Math.floor(v*f);
+  return sec('Pull it down')+row('Demolish','Get back '+(costTxt(back)||'nothing')+(B.lvl?' plus some of its upgrades':'')+'.',PST.demo===B.id?Bt('Yes, pull it down',()=>{act({k:'demo',id:B.id});closePanel()},{cls:'ib warnb'})+Bt('Keep it',()=>{PST.demo=0}):Bt('Demolish…',()=>{PST.demo=B.id}))}
+let PHTML='';function renderPanel(force){if(!PFN)return;if(!force&&(PHOLD&&performance.now()-PHOLDT<1500))return;PACTS=[];const h='<button class="x" data-x="1" aria-label="Close">×</button>'+bookTabs()+PFN()+(PSEL&&PFN!==pTown?bldFooter(PSEL):'');if(h===PHTML&&!$('#panelWrap').hidden)return;PHTML=h;const sc=$('#panel').scrollTop;
+  const P=$('#panel');if(!P.firstChild){P.innerHTML=h}else{const tpl=document.createElement('div');tpl.innerHTML=h;morph(P,tpl)}P.scrollTop=sc}
+// patch the panel in place: buttons you are pressing or hovering are never swapped out from under the mouse
+function morph(a,b){const an=[...a.childNodes],bn=[...b.childNodes];for(let i=0;i<bn.length;i++){const x=an[i],y=bn[i];if(!x){a.appendChild(y);continue}if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}if(x.nodeType!==1)continue;for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);if(x.nodeName==='BUTTON')x.disabled=y.hasAttribute('disabled');morph(x,y)}for(let i=an.length-1;i>=bn.length;i--)a.removeChild(an[i])}
 // keyboard in panels: arrows move between buttons, Enter or Space presses the highlighted one
-function panelNav(e,k){const bs=[...$('#panel').querySelectorAll('button:not([disabled]):not(.x)')];if(!bs.length)return;const i=bs.indexOf(document.activeElement);
+function panelNav(e,k){if(k==='q'||k==='e'){const L=BOOK();const i=L.findIndex(b=>b[1]===PFN);if(i>=0){e.preventDefault();openPanel(L[(i+(k==='e'?1:L.length-1))%L.length][1]);return}}const bs=[...$('#panel').querySelectorAll('button:not([disabled]):not(.x)')];if(!bs.length)return;const i=bs.indexOf(document.activeElement);
   if(['arrowdown','arrowright','s','d','tab'].includes(k)&&!(k==='tab'&&e.shiftKey)){e.preventDefault();const b=bs[i<0?0:(i+1)%bs.length];b.focus();b.scrollIntoView({block:'nearest'})}
   else if(['arrowup','arrowleft','w','a'].includes(k)||k==='tab'){e.preventDefault();const b=bs[i<0?bs.length-1:(i-1+bs.length)%bs.length];b.focus();b.scrollIntoView({block:'nearest'})}
-  else if((k==='enter'||k===' ')&&i<0){e.preventDefault();bs[0].focus()}}
+  else if((k==='enter'||k===' ')&&i<0){e.preventDefault();(bs.find(b=>!b.classList.contains('tab'))||bs[0]).focus()}}
 // keyboard on the big map: a cursor you steer with the arrows, Enter or Space to choose
 let MAPCUR=null;
 function mapKey(e,k){const step=WS*2/48;const mv={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];
   if(mv){e.preventDefault();if(!MAPCUR)MAPCUR={x:ME.x,z:ME.z};MAPCUR.x=clamp(MAPCUR.x+mv[0]*step,-WS+4,WS-4);MAPCUR.z=clamp(MAPCUR.z+mv[1]*step,-WS+4,WS-4);drawBig();return true}
   if(k==='enter'||k===' '){e.preventDefault();if(!MAPCUR)MAPCUR={x:ME.x,z:ME.z};mapPick(MAPCUR.x,MAPCUR.z);return true}return false}
 function Bt(label,fn,{cls='ib',dis=false}={}){PACTS.push(fn);return `<button class="${cls}" data-a="${PACTS.length-1}"${dis?' disabled':''}>${label}</button>`}
-$('#panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x){closePanel();return}const i=b.dataset.a;if(i!=null&&PACTS[i]){au();PACTS[i]();if(PFN)renderPanel()}});
+// the panel refreshes itself a few times a second; never swap the buttons out from under a press, or the click is lost
+let PHOLD=false,PHOLDT=0;
+$('#panel').addEventListener('pointerdown',()=>{PHOLD=true;PHOLDT=performance.now()});
+addEventListener('pointerup',()=>{if(PHOLD)setTimeout(()=>{PHOLD=false},60)},true);addEventListener('pointercancel',()=>{PHOLD=false},true);
+$('#panel').addEventListener('click',e=>{const b=e.target.closest('button');PHOLD=false;if(!b||b.disabled)return;if(b.dataset.x){closePanel();return}const i=b.dataset.a;if(i!=null&&PACTS[i]){au();b.classList.add('pressed');PACTS[i]();if(PFN)renderPanel(true)}});
 $('#panelWrap').addEventListener('mousedown',e=>{if(e.target.id==='panelWrap')closePanel()});
 const row=(t,d,btns='',no)=>`<div class="prow"><div class="t"><b>${t}</b>${d?`<small${no?' class="no"':''}>${d}</small>`:''}</div><div class="btns">${btns}</div></div>`;
 const hdr=(h,d)=>`<h2>${h}</h2>${d?`<p class="d">${d}</p>`:''}`;
@@ -2180,23 +2328,61 @@ function hallRow(){const H=heartOf(MYTEAM);if(!H)return'';if(H.lvl>=2)return row
   return row(`Upgrade to ${L.n}`,`${costTxt(L.cost)} · ${L.hp} HP, more room (+${L.cap-HEART_LV[H.lvl].cap}), wider land${H.lvl===1?', shoots arrows':''}${need?' · needs a Smithy':''}${H.prog<1?' · finish building first':''}`,Bt('Upgrade',()=>act({k:'up'}),{dis:need||H.prog<1||!stockOk(L.cost)}),need)}
 function pTown(){const T=myT();if(!T.heart)return pFound();const jc=T.jc||{};let idle=jc.idle||0;
   let h=hdr(`${T.name}`,`Population ${T.pop}/${T.cap}${T.cap>=POPMAX?' (the most your land can hold)':''} · eats ${Math.ceil(T.pop*.8)} food every 45s · a new settler costs 6 food${T.starve?' · <b style="color:#d04a3a">starving!</b>':''}`);
-  h+=hallRow();h+=sec('Settlers');
-  h+=row('Auto-assign newcomers',T.auto?'New settlers pick a useful job':'New settlers stand idle until you give them work',Bt(T.auto?'On':'Off',()=>{act({k:'auto',on:!T.auto});T.auto=!T.auto},{cls:'ib'+(T.auto?' on':'')}));
-  h+=`<div class="jobs">`;for(const j of JOBS){if(j==='idle')continue;const n=jc[j]||0;h+=`<div class="job" title="${esc(JOBD[j])}"><span>${JOBN[j]}</span>`+Bt('−',()=>{if((T.jc[j]||0)>0){act({k:'job',from:j,to:'idle'});T.jc[j]--;T.jc.idle=(T.jc.idle||0)+1}},{dis:!n})+`<span class="cnt">${n}</span>`+Bt('+',()=>{act({k:'job',from:(T.jc.idle||0)>0?'idle':'any',to:j});if((T.jc.idle||0)>0)T.jc.idle--;T.jc[j]=(T.jc[j]||0)+1},{dis:!(T.pop-(T.army||0)-(jc.guard||0))})+`</div>`}h+=`<div class="job"><span>Idle</span><span class="cnt">${idle}</span></div></div><p class="d" style="margin-top:4px">Hover a job to see what it does.</p>`;h+=`<div class="ph">Defence</div>`+row('Guards',`${jc.guard||0} patrol your land. Recruit more at a Barracks.`,'')+row('Your army',`${T.army} soldiers across the kingdom · ${T.horses} horses`,Bt('Army',()=>openPanel(pArmy)));return h}
-function openBldPanel(B){if(B.type==='infirm')openPanel(pInfirm);else if(B.type==='workshop')openPanel(pWorkshop);else if(B.type==='barracks')openPanel(pBarracks);else if(B.type==='stable')openPanel(pStable);else if(B.type==='smithy')openPanel(pSmithy);else if(B.type==='heart')openPanel(pTown);
-  else openPanel(()=>hdr(bName(B),BT[B.type].d1)+row('Health',`${Math.round(B.hp/B.max*100)}%`,''))}
+  h+=sec('Your hall')+hallRow()+hallPowers(T);
+  h+=sec('People');
+  h+=row('Foreman',T.foreman?'Your foreman moves settlers between jobs as the kingdom needs them'+(T.focus&&T.focus!=='bal'?' (leaning towards '+T.focus+')':'')+'. Your + and − still work, but he may undo them.':'Off: settlers keep the jobs you give them.',Bt(T.foreman?'On':'Off',()=>{const v=!T.foreman;act({k:'foreman',on:v});T.foreman=v;pend(T,{foreman:T.foreman})},{cls:'ib'+(T.foreman?' on':'')}));
+  if(T.foreman)h+=row('Focus','What should he favour?',['bal','food','wood','stone','iron','gold'].map(f=>Bt(f==='bal'?'Balanced':f[0].toUpperCase()+f.slice(1),()=>{act({k:'foreman',on:true,focus:f});T.focus=f;pend(T,{focus:f,foreman:true})},{cls:'ib'+((T.focus||'bal')===f?' on':'')})).join(''));
+  h+=row('Auto-assign newcomers',T.auto?'New settlers pick a useful job by themselves':'New settlers wait at your banner until you give them work',Bt(T.auto?'On':'Off',()=>{const v=!T.auto;act({k:'auto',on:v});T.auto=v;pend(T,{auto:T.auto})},{cls:'ib'+(T.auto?' on':'')}));
+  h+=`<div class="jobs">`;for(const j of JOBS){if(j==='idle')continue;const n=jc[j]||0;h+=`<div class="job" title="${esc(JOBD[j])}"><span>${JOBN[j]}</span>`+Bt('−',()=>{if((T.jc[j]||0)>0){act({k:'job',from:j,to:'idle'});T.jc[j]--;T.jc.idle=(T.jc.idle||0)+1;pend(T,{jc:{...T.jc}})}},{dis:!n})+`<span class="cnt">${n}</span>`+Bt('+',()=>{act({k:'job',from:(T.jc.idle||0)>0?'idle':'any',to:j});if((T.jc.idle||0)>0)T.jc.idle--;T.jc[j]=(T.jc[j]||0)+1;pend(T,{jc:{...T.jc}})},{dis:!(T.pop-(T.army||0)-(jc.guard||0))})+`</div>`}h+=`<div class="job"><span>Idle</span><span class="cnt">${idle}</span></div></div><p class="d" style="margin-top:4px">Hover a job to see what it does.</p>`;  {const H=heartOf(MYTEAM);const segs=ringSegs(MYTEAM),type=T.ring?T.ring.type:'palisade',k=ringK(H),built=segs.length,todo=segs.filter(B=>B.prog<1).length;const rc=ringCost(MYTEAM,type);const stale=T.ring&&T.ring.k<k;
+    h+=sec('Defences');if(!built){h+=row('Wall your land',rc.P.length+' sections of '+(type==='wall'?'stone wall':'palisade')+' in a ring along your border, with a gate on each side. About '+costTxt(rc.c)+' in all, paid section by section as your builders raise it.',Bt((BT[type].tier||0)>tierOf(MYTEAM)?'🔒 '+TIERN[BT[type].tier]:'Mark it out',()=>act({k:'ring',op:'build'}),{dis:(BT[type].tier||0)>tierOf(MYTEAM)}))}
+    else{h+=row((type==='wall'?'Stone':'Wooden')+' wall',built+' sections'+(todo?', '+todo+' still being raised':'')+(rc.n&&!stale?' · '+rc.n+' gaps':''),rc.n&&!stale?Bt('Fill gaps',()=>act({k:'ring',op:'build'})):'');
+      if(type==='palisade'){const n=segs.filter(B=>B.type==='palisade').length;h+=row('Upgrade to stone','Every wooden section becomes stone wall (gates stay): about '+n*12+' stone, paid as each section is rebuilt. Needs a Town Hall.',Bt(H.lvl?'Upgrade':'🔒 Town Hall',()=>act({k:'ring',op:'stone'}),{dis:!H.lvl}))}
+      if(stale){const c2=ringCost(MYTEAM,type);h+=row('Move it out to your new border','Your land has grown. The old ring comes down (40% salvaged) and a bigger one is marked out along the new border: about '+costTxt(c2.c)+', paid as it goes up.',Bt('Expand',()=>act({k:'ring',op:'expand'})))}}}
+h+=row('Guards',`${jc.guard||0} patrol your land. Recruit more at a Barracks.`,'')+row('Your army',`${T.army} soldiers across the kingdom · ${T.horses} horses`,Bt('Army',()=>openPanel(pArmy)));return h}
+function openBldPanel(B){PSEL=B;OPENING_BLD=true;try{openBldPanel2(B)}finally{OPENING_BLD=false}}
+function openBldPanel2(B){if(B.type==='infirm')openPanel(pInfirm);else if(B.type==='workshop')openPanel(pWorkshop);else if(B.type==='barracks')openPanel(pBarracks);else if(B.type==='stable')openPanel(pStable);else if(B.type==='smithy')openPanel(pSmithy);else if(B.type==='heart')openPanel(pTown);
+  else openPanel(()=>bldInfo(PSEL&&BLDS.get(PSEL.id)||B))}
 function pBarracks(){const T=myT();if(!PST.role||(ROLES[PST.role].tier||0)>tierOf(MYTEAM))PST.role='sword';if(PST.arm==null)PST.arm=0;if(!PST.from)PST.from='idle';
   const has=s=>hasB(MYTEAM,s);let h=hdr('Barracks','Pick a settler, give them a role and pay for their kit. Soldiers you recruit follow your orders (V).');
-  h+=`<div class="ph">Role</div><div class="grid3">`;for(const k of ['sword','archer','guard','scout','spear','bearer','knight','hora'].filter(k=>ROLES[k]).concat(Object.keys(ROLES).filter(k=>!['sword','archer','guard','scout','spear','bearer','knight','hora'].includes(k)))){const R=ROLES[k],tl=(R.tier||0)>tierOf(MYTEAM),lock=tl||(R.need&&!has(R.need))||(R.horse&&!(T.horses>0));PACTS.push(()=>{PST.role=k});h+=`<button class="opt${PST.role===k?' on':''}" data-a="${PACTS.length-1}"${lock?' disabled':''}><b>${R.n}</b><small>${tl?'Unlocks at '+TIERN[R.tier]:costTxt(R.cost)+(R.horse?' + a horse':'')}</small></button>`}h+='</div>';
+  h+=`<div class="ph">Role</div><div class="grid3">`;for(const k of ['sword','archer','guard','scout','spear','bearer','knight','hora'].filter(k=>ROLES[k]).concat(Object.keys(ROLES).filter(k=>!['sword','archer','guard','scout','spear','bearer','knight','hora'].includes(k)))){const R=ROLES[k],tl=(R.tier||0)>tierOf(MYTEAM),lock=tl||(R.need&&!has(R.need))||(R.horse&&!(T.horses>0));PACTS.push(()=>{PST.role=k});h+=`<button class="opt${PST.role===k?' on':''}" data-a="${PACTS.length-1}"${lock?' disabled':''}><b>${R.n}</b><small>${tl?'Unlocks at '+TIERN[R.tier]:R.need&&!has(R.need)?'Needs a '+BT[R.need].n:R.horse&&!(T.horses>0)?(ME.mount?'Needs a spare horse (you\'re riding yours)':'Needs a horse: buy one at the Stable'):costTxt(R.cost)+(R.horse?' + a horse':'')}</small></button>`}h+='</div>';
   h+=`<div class="ph">Armour</div><div class="grid3">`;ARM.forEach((A,i)=>{const lock=(A.tier||0)>tierOf(MYTEAM)||(A.need==='steel'?!myT().steel&&!hasLvl(MYTEAM,'smithy',1):A.need&&!has(A.need))||(PST.role==='guard'&&i>1);PACTS.push(()=>{PST.arm=i});h+=`<button class="opt${PST.arm===i?' on':''}" data-a="${PACTS.length-1}"${lock?' disabled':''}><b>${A.n}</b><small>${costTxt(A.cost)} · ${Math.round(A.hp*100-100)?'+'+Math.round(A.hp*100-100)+'% health':'—'}</small></button>`});h+='</div>';
   const jc=T.jc||{};if(!(jc[PST.from]>0)){let best=null,bn=0;for(const j of JOBS)if((jc[j]||0)>bn&&j!=='build'){bn=jc[j];best=j}if(best)PST.from=best}h+=`<div class="ph">Take a settler from</div><div class="grid3">`;for(const j of JOBS){const n=jc[j]||0;if(!n&&j!==PST.from)continue;PACTS.push(()=>{PST.from=j});h+=`<button class="opt${PST.from===j?' on':''}" data-a="${PACTS.length-1}"><b>${j==='idle'?'Idle':JOBN[j]}</b><small>${n} available</small></button>`}h+='</div>';
   const R=ROLES[PST.role],cost={};for(const c of[R.cost,ARM[PST.arm].cost])for(const k in c)cost[k]=(cost[k]||0)+c[k];const ok=stockOk(cost)&&(jc[PST.from]||0)>0&&hasB(MYTEAM,'barracks');
   h+=row(`Recruit a ${R.n.toLowerCase()}`,`${costTxt(cost)}${R.horse?' + one of your horses':''} · ${R.d}`,Bt('Recruit',()=>{const L=[...UNITS.values()].filter(u=>u.team===MYTEAM&&u.k===1&&(u.mir?JOBS[u.gear]:u.job)===PST.from);act({k:'rec',id:L.length?L[0].id:null,role:PST.role,arm:PST.arm,from:PST.from});sfx.ok()},{cls:'btn',dis:!ok}),!ok);
   h+=row('Your own kit','Swords, bows, spears, lances, shields and armour for you',Bt('Open',()=>openPanel(pSmithy)));h+=row('Research','Training, fletching, shield walls and more',Bt('Open',()=>openPanel(pResearch)));h+=keeperUp('barracks');
   if(!hasB(MYTEAM,'barracks'))h+=`<p class="d">This barracks isn't finished yet.</p>`;return h}
+// every building has a page of its own: what it does for you right now, plus upgrade / mend / pull down
+function bldInfo(B){if(!BLDS.has(B.id))return hdr('Gone','This building is no more.');const T=myT(),lv=B.lvl|0,mine=B.team===MYTEAM;let h=hdr(bName(B),BT[B.type].d1||'');if(!mine)return h+row('Owner',tName(B.team),'')+row('Health',`${Math.round(B.hp/B.max*100)}%`,'');
+  if(B.prog<1)return h+row('Being built',`${Math.round(B.prog*100)}% done. Settlers on the Builders job raise it, or hit it with your hammer/axe to help.`,'')+row('Builders',`${(T.jc||{}).build||0} at work`,Bt('+ Builder',()=>act({k:'job',from:(T.jc.idle||0)>0?'idle':'any',to:'build'})));
+  const t=B.type;h+=sec('What it does');
+  if(t==='house')h+=row('Room',`Houses ${HOUSECAP[lv]} people. Kingdom: ${T.pop}/${T.cap}${T.cap>=POPMAX?' (the most there can be)':''}.`,Bt('Send for settlers',()=>act({k:'hall',op:'hire'}),{dis:T.pop>=T.cap||!stockOk({food:30,gold:8})}));
+  else if(t==='farm'){let n=0;for(const u of UNITS.values())if(u.team===MYTEAM&&u.k===1&&u.job==='farm'&&u.farm===B.id)n++;h+=row('Wheat',`${n} farmer${n===1?'':'s'} tending this field${lv?' · irrigated: ripens a third faster':''}. Ripe wheat can be cut with E.`,Bt('+ Farmer',()=>act({k:'job',from:(T.jc.idle||0)>0?'idle':'any',to:'farm'}))+Bt('− Farmer',()=>act({k:'job',from:'farm',to:'idle'}),{dis:!((T.jc||{}).farm)}))}
+  else if(t==='store')h+=row('Storage',`Adds ${SCAP_STORE[lv]} room for each of ${CAPRES.join(', ')} (now ${T.scap} each). Carry your pack inside or stand next to it to unload.${lv?' Raiders carry off half as much.':''}`,'');
+  else if(t==='tower'){const L=TOWERLV[lv],sb=T.tech&&T.tech.ssbolts;h+=row('Archers',`${L.n} arrow${L.n>1?'s':''} every 1.4s at anything hostile within ${Math.round(L.r*(sb?1.2:1))} paces, ${Math.round(L.d*(sb?1.4:1)*(T.steel?1.15:1))} damage each.`,'')}
+  else if(t==='outpost')h+=row('Watch',`Shoots raiders within ${BT.outpost.range} paces and extends your land.`,'');
+  else if(t==='ballista')h+=row('Bolts',`Heavy bolts at range ${BT.ballista.range}: deadly to siege engines and riders.`,'');
+  else if(t==='torch')h+=row('Light',`Monsters won't come within ${TORCH_R} paces of it at night. Your people walk straight through.`,'');
+  else if(t==='gate')h+=row('Gate',`Your people and horses pass, enemies have to break it down.`,'');
+  else if(WALLISH.has(t))h+=row('Defence',`Blocks enemies. Gates let your own people through.`,'');
+  else if(t==='smithy')h+=row('Forge',`Makes your weapons, tools and armour.`,Bt('Gear',()=>openPanel(pSmithy))+Bt('Research',()=>openPanel(pResearch)));
+  else h+=row('Purpose',BT[t].d1||'','');
+  return h}
+function bldFooter(B){B=BLDS.get(B.id);if(!B||B.team!==MYTEAM)return'';let h='';const L=UPG[B.type]&&UPG[B.type][B.lvl|0],H=heartOf(MYTEAM);h+=sec('This building')+row('Health',`${Math.round(B.hp)}/${Math.round(B.max)}${B.burn>0?' · on fire!':''}`,B.hp<B.max&&B.prog>=1?Bt('Mend',()=>act({k:'hall',op:'fix',id:B.id}),{dis:!stockOk(fixCost(B))}):'');
+  if(B.hp<B.max&&B.prog>=1)h=h.replace('</small>',' · mending costs '+costTxt(fixCost(B))+'</small>');
+  if(L&&B.type!=='heart'){const lock=L.need&&(!H||H.lvl<L.need);h+=row(`Upgrade to ${L.n}`,`${costTxt(L.cost)} · ${L.d}${lock?' · needs a '+(L.need===2?'Keep':'Town Hall'):''}`,Bt('Upgrade',()=>{act({k:'bup',id:B.id});sfx.build()},{dis:lock||B.prog<1||!stockOk(L.cost)}),lock)}
+  return h+demoRow(B)}
+const fixCost=B=>{const n=B.max-B.hp;return{wood:Math.max(1,Math.ceil(n/30)),stone:Math.ceil(n/45)}};
+function hallPowers(T){const H=heartOf(MYTEAM);if(!H||H.prog<1)return'';let h='';const cd=T.bellCd>0?T.bellCd:0,fe=T.feastT>0?T.feastT:0;
+  h+=row('🔔 Ring the bell',cd?`Rings again in ${cd}s`:'Every settler grabs a tool and fights raiders near your hall for 50 seconds. Then back to work.',Bt('Ring',()=>{act({k:'hall',op:'bell'});sfx.horn&&sfx.horn()},{dis:!!cd}));
+  const fc={food:60+T.pop*2,gold:6};h+=row('🍖 Hold a feast',fe?`The feast goes on (${fe}s): settlers work 25% faster, newcomers come twice as fast`:`${costTxt(fc)} · for 3 minutes settlers work 25% faster and newcomers arrive twice as quickly`,Bt('Feast',()=>act({k:'hall',op:'feast'}),{dis:!!fe||!stockOk(fc)}));
+  h+=row('📯 Send for settlers',T.pop>=T.cap?'No room — build houses first':'30 food, 8 gold · up to 3 settlers arrive at once and wait at your banner',Bt('Send',()=>act({k:'hall',op:'hire'}),{dis:T.pop>=T.cap||!stockOk({food:30,gold:8})}));
+  let need=0,nb=0;for(const B of BLDS.values())if(B.team===MYTEAM&&B.prog>=1&&B.hp<B.max){need+=B.max-B.hp;nb++}const rc={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};h+=row('🔨 Mend everything',nb?`${nb} damaged · ${costTxt(rc)} mends them all at once and puts out fires`:'Nothing is damaged',Bt('Mend',()=>act({k:'hall',op:'repair'}),{dis:!nb||!stockOk(rc)}));
+  if(!PST.tf)PST.tf='wood';if(!PST.tt)PST.tt='gold';const rate=H.lvl>=2?.85:H.lvl>=1?.7:.55,give=PST.tf==='starsteel'?5:PST.tf==='gold'?10:30,got=Math.floor(give*TRADEV[PST.tf]/TRADEV[PST.tt]*rate);
+  h+=`<div class="prow"><div class="t"><b>⚖ Market</b><small>Trade at your hall. Better rates at a Town Hall and Keep (${Math.round(rate*100)}%). Starsteel is worth the most.</small><div class="chips">`;for(const r of RES){PACTS.push(()=>{PST.tf=r;if(PST.tt===r)PST.tt=r==='gold'?'wood':'gold'});h+=`<button class="ib${PST.tf===r?' on':''}" data-a="${PACTS.length-1}">${r}</button>`}h+=` → `;for(const r of RES){if(r===PST.tf)continue;PACTS.push(()=>{PST.tt=r});h+=`<button class="ib${PST.tt===r?' on':''}" data-a="${PACTS.length-1}">${r}</button>`}h+=`</div></div><div class="btns">`+Bt(`${give} ${PST.tf} → ${got} ${PST.tt}`,()=>act({k:'hall',op:'trade',from:PST.tf,to:PST.tt,n:give}),{dis:(T.stock[PST.tf]||0)<give||got<1})+`</div></div>`;return h}
 function pInfirm(){const T=myT();let inside=0,wounded=0;for(const u of UNITS.values()){if(u.team!==MYTEAM||u.k===12)continue;if(u.in&&BLDS.get(u.in)&&BLDS.get(u.in).type==='infirm')inside++;else if(u.hp<u.max*.6)wounded++}
   let h=hdr('Infirmary','"Bring them in, my lord. Rest and clean linen mend most things."');h+=row('Resting here',`${inside} of your people are being tended inside.`,'');h+=row('Walking wounded',`${wounded} are badly hurt. Once they've been out of a fight for a few seconds, they come here themselves.`,'');
-  h+=row('The healer','Walks out to soldiers and to you when the fighting has stopped nearby, and patches you up.','');return h}
+  h+=row('The healer','Walks out to soldiers and to you when the fighting has stopped nearby, and patches you up.','');
+  const med=[...UNITS.values()].filter(u=>u.k===19&&u.field&&u.team===MYTEAM&&isMine(u)).length;h+=sec('Field medics');h+=row('Train a field medic',`${costTxt(ROLES.medic.cost)} · a settler who walks with you (or your army) and heals you and your soldiers mid-campaign. You have ${med}.`,Bt('Train',()=>{act({k:'rec',role:'medic',arm:0});sfx.ok()},{dis:!stockOk(ROLES.medic.cost)||!((T.jc||{}).idle||T.pop-(T.army||0)>0)}));return h}
 function pMason(){const T=myT();if(T.bunker)return hdr('Hooded stranger','"It is done, my lord. Speak of it to no one."');let h=hdr('Hooded stranger','"I dig places nobody finds, my lord. Should your hall ever fall, you and a few of your people could wait below while the world thinks you dead. Then — out by the hatch, or through a long tunnel — and you raise your banner again."');
   const c={gold:120,stone:150,wood:100};h+=row('Dig a secret bunker',`${costTxt(c)}. Only you will see its hatch. Up to 4 settlers hide with you, with part of your stores. He only offers once.`,Bt('Pay him',()=>{act({k:'bunker'});sfx.ok()},{cls:'btn',dis:!stockOk(c)}),!stockOk(c));return h}
 function pBunker(){const T=myT();let h=hdr('Secret bunker',T.hidden?'The world thinks you are dead. When you are ready, leave and raise a new banner anywhere with E.':'Your hidden refuge. If your hall falls, you and a few people will hide here.');
@@ -2217,10 +2403,10 @@ function pStable(){const T=myT();let h=hdr('Stable',`Your kingdom owns ${T.horse
   BARD.forEach((b,i)=>{if(!i)return;const lock=b.need&&!hasB(MYTEAM,'smithy');h+=row(`Armour a horse: ${b.n}`,`${costTxt(b.cost)} · +${b.hp} health for its rider${lock?' · needs a Smithy':''}`,Bt('Fit',()=>act({k:'bard',tier:i}),{dis:lock||!stockOk(b.cost)}),lock)});
   h+=row('Breed horses',T.breedT>0?`A foal is on the way (${T.breedT}s)`:'Two horses + 30 food → a foal in a minute',Bt('Breed',()=>act({k:'breed'}),{dis:T.breedT>0||T.horses<2||!stockOk({food:30})}));
   h+=row('Buy from a trader','40 food, 10 gold',Bt('Buy',()=>act({k:'buy'}),{dis:!stockOk({food:40,gold:10})}));h+=keeperUp('stable');return h}
-function pSmithy(){const sm=hasB(MYTEAM,'smithy');let h=hdr('Your own kit',`Weapons and armour for you, paid from your kingdom's stores. Q switches weapons · hold right mouse to block with a shield.`);
-  const card=K2=>{if((K2.tier||0)>tierOf(MYTEAM))return`<div class="card2 lock"><b>${K2.n}</b><span class="cost">🔒 ${TIERN[K2.tier]}</span><small>${K2.d||''}</small></div>`;const w=WPN.findIndex(x=>x.id===K2.id);const owned=K2.arm?ME.armr>=K2.arm:((w>=0&&ME.wpns[w])||(K2.id==='shield'&&ME.shield));const lock=K2.need&&!hasB(MYTEAM,K2.need);
+function pSmithy(){const sm=hasB(MYTEAM,'smithy');let h=hdr('Your gear',`Weapons, armour, tools and packs for you, paid from your kingdom's stores. Most need a Barracks or a Smithy. Q switches weapons · hold right mouse to block with a shield.`);
+  const card=K2=>{if((K2.tier||0)>tierOf(MYTEAM))return`<div class="card2 lock"><b>${K2.n}</b><span class="cost">🔒 ${TIERN[K2.tier]}</span><small>${K2.d||''}</small></div>`;const w=WPN.findIndex(x=>x.id===K2.id);const owned=K2.edge?!!ME.edge:K2.tool?((ME.tools||{})[K2.tool]||0)>=K2.lv:K2.pack?(ME.packLv||0)>=K2.pack:K2.arm?ME.armr>=K2.arm:((w>=0&&ME.wpns[w])||(K2.id==='shield'&&ME.shield));const lock=K2.need&&!hasB(MYTEAM,K2.need);
     if(owned&&!K2.ammo)return`<div class="card2 own"><b>${K2.n}</b><span class="cost">✓ Yours</span><small>${K2.d||''}</small></div>`;PACTS.push(()=>act({k:'forge',item:K2.id}));return`<button class="card2${stockOk(K2.cost)&&!lock?'':' poor'}" data-a="${PACTS.length-1}"${lock?' disabled':''}><b>${K2.n}</b><span class="cost">${lock?'Needs a Smithy':costTxt(K2.cost)}</span><small>${K2.d||''}${K2.id==='arrows'?` · you have ${ME.arrows}`:''}</small></button>`};
-  h+=sec('Weapons')+`<div class="cards">`;for(const K2 of KIT){if(K2.arm||(K2.id==='arrows'&&!ME.wpns[4]))continue;h+=card(K2)}h+=`</div>`;
+  h+=sec('Weapons')+`<div class="cards">`;for(const K2 of KIT){if(K2.arm||K2.pack||K2.tool||(K2.id==='arrows'&&!ME.wpns[4]))continue;h+=card(K2)}h+=`</div>`;h+=sec('Tools <span class="lk">they come out by themselves when you chop or mine</span>')+`<div class="cards">`;for(const K2 of KIT)if(K2.tool)h+=card(K2);h+=`</div>`;h+=sec('Packs <span class="lk">carry '+packCap()+' now · no Smithy needed</span>')+`<div class="cards">`;for(const K2 of KIT)if(K2.pack)h+=card(K2);h+=`</div>`;
   h+=sec('Armour')+`<div class="cards">`;for(const K2 of KIT)if(K2.arm)h+=card(K2);h+=`</div>`;
   h+=sec('More')+row('Research','Tempered blades, starsteel arms',Bt('Open',()=>openPanel(pResearch)));h+=keeperUp('smithy');return h}
 const INTEL={};
@@ -2271,7 +2457,14 @@ function pKings(){let h=hdr('Kingdoms','Truces stop your people fighting each ot
       else if(DIP[MYTEAM][T.id]===1)btns=Bt('Break truce',()=>act({k:'dip',to:T.id,d:'brk'}));else if(DIP[MYTEAM][T.id]===0)btns=Bt(out?'Offered…':'Offer truce',()=>act({k:'dip',to:T.id,d:'prop'}),{dis:!!out})}
     h+=row(`<span class="sw" style="background:${T.css}"></span>${esc(T.name)} <span style="font-weight:400;color:#66645f;font-size:13px">· ${rel}</span>`,`${who}${me?` · pop ${T.pop} · army ${T.army}`:''} · ${T.kills} kills, ${T.razed} buildings razed${me||!T.alive?'':'<br>'+intelHtml(T.id)}`,btns,!T.alive)}
   return h}
-function pHelp(){return hdr('How to play','Start with nothing. Build a kingdom. Be the last one standing.')+`<div class="how"><h3>No mouse needed</h3><ul><li><b>Move</b> WASD or arrows · <b>Attack / work / place</b> Space (hold to keep going) · <b>Use / talk / enter</b> E · <b>Block</b> hold C · <b>Weapon</b> Q · <b>Ride or whistle a horse</b> R · <b>Zoom</b> + and −.</li><li>Leave the mouse alone for a moment and <b>⌨ Auto-aim</b> switches on: you face where you walk, a red ring marks who you'll hit, and arrows fly at the nearest enemy in front.</li><li><b>Menus:</b> B build, T town, V army, P kingdoms, M map, H help. Arrows move between buttons, Enter presses one, Esc closes. On the map, arrows steer a cross and Enter chooses.</li><li><b>Building:</b> the outline sits in front of you, so walk to move it, R turns it and Space places it. Fences keep going from the last section, so Space, Space, Space lays a straight line.</li></ul><h3>Your kingdom</h3><ul><li><b>Placing.</b> Buildings snap to a grid and keep a walkway around them. Fences, walls and spike barricades chain: each new section clicks onto the end of the last one. Drag along the ground to lay a whole line at once, R turns the next section, right-click (or X) removes one. Pick Gate and click a fence to turn it into a gate.</li><li><b>Stores.</b> Your kingdom can only hold so much of each material. Storehouses raise the limit; anything over it is wasted.</li><li><b>Healing.</b> Badly hurt people walk into an Infirmary to heal, and its healer tends soldiers once fighting stops.</li><li><b>Borders.</b> You can only build inside your land. A Town Hall and Keep widen it; Outposts push it out 30 paces wherever you put one.</li><li><b>Unlocks.</b> You start with houses and farms. Two houses and a farm make you a Village (barracks, walls, storehouses). A Town Hall brings smiths, stables, siege, shields, swords and lances; a Keep brings catapults, ballistas, plate and war hammers.</li><li><b>Horses.</b> Ride out from a Stable (press R inside, or Saddle up), or press R anywhere to whistle for your nearest horse.</li><li><b>Growth.</b> Early on everything is slow. A Town Hall, a Keep and more people make work and growth faster, so the late game snowballs.</li></ul><h3>War</h3><ul><li><b>Army orders.</b> V opens your army: follow, hold, defend, attack (click the ground, an enemy building, or the map), and patrol between up to four rally flags. Pick a formation (line, column, wedge, box) and a stance (aggressive, defensive, hold fire).</li><li><b>Riding.</b> W/S speed up and slow down, A/D steer, Shift gallops. Your horse is heavy: it turns slowly and takes some of the blows. A lance only hurts at speed.</li><li><b>Siege.</b> A Siege workshop builds battering rams and catapults. Walk up to one and press E to climb in and drive it yourself; click to ram or to aim a boulder.</li><li><b>Defences.</b> Ballistas pick off siege and riders, pit traps are hidden from enemies, and iron-bound gates and Keeps pour boiling oil on attackers.</li><li><b>Lances.</b> Mounted, hold attack (Space or the mouse button) to lower your lance level in front of you. Walking it only pokes; gallop (Shift + W) into enemies to run them through. Let go to raise it.</li><li><b>Shields.</b> Hold C (or right mouse) to block from the front. Attack while blocking to shove enemies back and daze them.</li></ul><h3>The world</h3><ul><li><b>The Heartland.</b> The middle of the map has starsteel (slow to mine), stone guardians, treasure chests at the ruins and the Shrine of the Old Kings: hold it alone to take it, then it pays gold and starsteel and your people grow faster.</li><li><b>Night.</b> Monsters come at night — only a few at first, more every day, and twice as many under a blood moon (every fifth night). Torches keep them away: some appear by themselves as your village grows, and you can build more.</li><li><b>Scouts.</b> They only tell you what they saw once they get home. Their report draws the enemy's buildings on your map, marked with how long ago.</li></ul><h3>Controls & more</h3><ul><li><kbd class="k">WASD</kbd> move · <kbd class="k">Shift</kbd> run · you face the mouse</li><li><kbd class="k">Click</kbd> (hold to repeat): fight, chop, mine, pick berries, harvest ripe wheat on farms, build and repair, smash enemy buildings</li><li><kbd class="k">Q</kbd> switch weapon (axe, spear, sword, war hammer, bow) · <kbd class="k">Right mouse</kbd> hold to block with a shield</li><li><kbd class="k">U</kbd> upgrade the building you point at: stone walls, towers, townhouses, drill yards and more</li><li><b>Walk through a door</b> to go inside. Inside, press <kbd class="k">E</kbd> at the table or by a keeper to give orders · <kbd class="k">G</kbd> move one of your buildings</li><li><kbd class="k">E</kbd> use: talk to keepers, tame horses, force an enemy door · <kbd class="k">R</kbd> ride / get down · <kbd class="k">F</kbd> torch an enemy building</li><li><b>Buildings</b> keep you safe from arrows and monsters, but if one is destroyed with you inside, you get hurt. Enemies can force a door (slowly), or break in once it is badly damaged.</li><li><kbd class="k">B</kbd> build · <kbd class="k">T</kbd> town and jobs · <kbd class="k">V</kbd> army · <kbd class="k">P</kbd> kingdoms and truces · <kbd class="k">M</kbd> map · scroll to zoom</li><li>Army orders: <kbd class="k">1</kbd> follow · <kbd class="k">2</kbd> hold · <kbd class="k">3</kbd> defend · <kbd class="k">4</kbd> march (pick on the map)</li><li><b>Start:</b> raise your banner (E). Gather wood and berries; your pack (30) empties at your banner or a storehouse.</li><li><b>Settlers</b> arrive when you have room and food. Give them jobs in Town. Houses make room.</li><li><b>Scouts</b> (Barracks) spy on other kingdoms: send them from the Army panel. Their reports show in Kingdoms (P).</li><li><b>Barracks</b> turn settlers into guards and soldiers, paid for in materials. A Smithy unlocks swords and mail; a Stable keeps horses for knights.</li><li><b>Night</b> brings zombies, wolves and bandits to anyone outside your land. Build walls, towers and gates.</li><li><b>Win</b> by destroying every other kingdom's banner, hall or keep. Raid with torches, march armies, sign truces, break them.</li><li>When time runs out, <b>sudden death</b>: every heart crumbles. The strongest keep lasts longest.</li></ul></div>`}
+function pHelp(){return hdr('How to play','Start with nothing. Build a kingdom. Be the last one standing.')+`<div class="how"><h3>Your first ten minutes</h3><ol class="steps">
+<li><b>Raise your banner.</b> Walk to open ground and press <kbd class="k">E</kbd>. That spot becomes the centre of your land.</li>
+<li><b>Gather.</b> Hit trees, rocks and berry bushes (Space or click). It goes in your pack; walk back to the banner and it's stored automatically.</li>
+<li><b>Build houses and a farm</b> (<kbd class="k">B</kbd>). Houses make room, and settlers arrive when there's room and food. Two houses and a farm make you a <b>Village</b>.</li>
+<li><b>Put people to work</b> in Town (<kbd class="k">T</kbd>): woodcutters, miners, farmers, builders. Or switch on the <b>Foreman</b> and he'll share out the jobs for you.</li>
+<li><b>Protect your land.</b> Torches keep night monsters away. In Town, <b>Wall your land</b> rings it with a palisade and four gates.</li>
+<li><b>Grow.</b> Upgrade your hall to a <b>Town Hall</b>, then a <b>Keep</b>. Each one widens your land and unlocks better buildings, gear and soldiers. The road across the top of every menu shows your next step.</li>
+<li><b>Win.</b> Train an army at the Barracks (<kbd class="k">V</kbd> gives orders) and destroy every other kingdom's hall (their banner, Town Hall or Keep). That is the only way to knock a kingdom out: once its hall falls, its people are gone for good and its players don't come back. Until then, anyone who dies respawns at their hall. There is no time limit.</li></ol><h3>Your hall does more</h3><ul><li>In <b>Town</b> (<kbd class="k">T</kbd>): <b>ring the bell</b> (every settler fights raiders for 50s), <b>hold a feast</b> (faster work and growth), <b>send for settlers</b>, <b>mend everything</b>, and trade at the <b>market</b>. From a Town Hall up, your hall shoots arrows at raiders.</li><li>Click (or press E at) any building to see what it does, upgrade it, mend it or pull it down.</li><li><b>Field medics</b> (Infirmary or Barracks) walk with you and heal you and your soldiers.</li><li><b>Starsteel</b> (Heartland only) buys the best things: starsteel tools, plate and edge at the Smithy, champions at the Barracks, starsteel bolts, stone and rams in Research, and it sells for a lot at the market.</li></ul><h3>No mouse needed</h3><ul><li><b>Move</b> WASD or arrows · <b>Attack / work / place</b> Space (hold to keep going) · <b>Use / talk / enter</b> E · <b>Block</b> hold C · <b>Weapon</b> Q · <b>Ride or whistle a horse</b> R · <b>Pull down a building</b> X twice · <b>Zoom</b> + and −.</li><li>Leave the mouse alone for a moment and <b>⌨ Auto-aim</b> switches on: you face where you walk, a red ring marks who you'll hit, and arrows fly at the nearest enemy in front.</li><li><b>Menus:</b> B build, T town, V army, P kingdoms, M map, H help. Arrows move between buttons, Enter presses one, Esc closes. On the map, arrows steer a cross and Enter chooses.</li><li><b>Building:</b> the outline sits in front of you, so walk to move it, R turns it and Space places it. Fences keep going from the last section, so Space, Space, Space lays a straight line.</li></ul><h3>Your kingdom</h3><ul><li><b>Border wall.</b> In the Town panel (T), one purchase rings your whole land with a palisade and four gates. Upgrade it to stone later, and when your land grows, move it out to the new border.</li><li><b>Demolishing.</b> Open any of your buildings (or press X twice next to it) to pull it down and get part of its cost back.</li><li><b>Placing.</b> Buildings snap to a grid and keep a walkway around them. Fences, walls and spike barricades chain: each new section clicks onto the end of the last one. Drag along the ground to lay a whole line at once, R turns the next section, right-click (or X) removes one. Pick Gate and click a fence to turn it into a gate.</li><li><b>Stores.</b> Your kingdom can only hold so much of each material. Storehouses raise the limit; anything over it is wasted.</li><li><b>Healing.</b> Badly hurt people walk into an Infirmary to heal, and its healer tends soldiers once fighting stops.</li><li><b>Borders.</b> You can only build inside your land. A Town Hall and Keep widen it; Outposts push it out 30 paces wherever you put one.</li><li><b>Unlocks.</b> You start with houses and farms. Two houses and a farm make you a Village (barracks, walls, storehouses). A Town Hall brings smiths, stables, siege, shields, swords and lances; a Keep brings catapults, ballistas, plate and war hammers.</li><li><b>Horses.</b> Ride out from a Stable (press R inside, or Saddle up), or press R anywhere to whistle for your nearest horse.</li><li><b>Growth.</b> Early on everything is slow. A Town Hall, a Keep and more people make work and growth faster, so the late game snowballs.</li></ul><h3>War</h3><ul><li><b>Army orders.</b> V opens your army: follow, hold, defend, attack (click the ground, an enemy building, or the map), and patrol between up to four rally flags. Pick a formation (line, column, wedge, box) and a stance (aggressive, defensive, hold fire).</li><li><b>Riding.</b> W/S speed up and slow down, A/D steer, Shift gallops. Your horse is heavy: it turns slowly and takes some of the blows. A lance only hurts at speed.</li><li><b>Siege.</b> A Siege workshop builds battering rams and catapults. Walk up to one and press E to climb in and drive it yourself; click to ram or to aim a boulder.</li><li><b>Defences.</b> Ballistas pick off siege and riders, pit traps are hidden from enemies, and iron-bound gates and Keeps pour boiling oil on attackers.</li><li><b>Lances.</b> Mounted, hold attack (Space or the mouse button) to lower your lance level in front of you. Walking it only pokes; gallop (Shift + W) into enemies to run them through. Let go to raise it.</li><li><b>Shields.</b> Hold C (or right mouse) to block from the front. Attack while blocking to shove enemies back and daze them.</li></ul><h3>The world</h3><ul><li><b>The Heartland.</b> The middle of the map has starsteel (slow to mine), stone guardians, treasure chests at the ruins and the Shrine of the Old Kings: hold it alone to take it, then it pays gold and starsteel and your people grow faster.</li><li><b>Night.</b> Monsters come at night — only a few at first, more every day, and twice as many under a blood moon (every fifth night). Torches keep them away: some appear by themselves as your village grows, and you can build more.</li><li><b>Scouts.</b> They only tell you what they saw once they get home. Their report draws the enemy's buildings on your map, marked with how long ago.</li></ul><h3>Controls & more</h3><ul><li><kbd class="k">WASD</kbd> move · <kbd class="k">Shift</kbd> run · you face the mouse</li><li><kbd class="k">Click</kbd> (hold to repeat): fight, chop, mine, pick berries, harvest ripe wheat on farms, build and repair, smash enemy buildings</li><li><kbd class="k">Q</kbd> switch weapon (axe, spear, sword, war hammer, bow) · <kbd class="k">Right mouse</kbd> hold to block with a shield</li><li><kbd class="k">U</kbd> upgrade the building you point at: stone walls, towers, townhouses, drill yards and more</li><li><b>Walk through a door</b> to go inside. Inside, press <kbd class="k">E</kbd> at the table or by a keeper to give orders · <kbd class="k">G</kbd> move one of your buildings</li><li><kbd class="k">E</kbd> use: talk to keepers, tame horses, force an enemy door · <kbd class="k">R</kbd> ride / get down · <kbd class="k">F</kbd> torch an enemy building</li><li><b>Buildings</b> keep you safe from arrows and monsters, but if one is destroyed with you inside, you get hurt. Enemies can force a door (slowly), or break in once it is badly damaged.</li><li><kbd class="k">B</kbd> build · <kbd class="k">T</kbd> town and jobs · <kbd class="k">V</kbd> army · <kbd class="k">P</kbd> kingdoms and truces · <kbd class="k">M</kbd> map · scroll to zoom</li><li>Army orders: <kbd class="k">1</kbd> follow · <kbd class="k">2</kbd> hold · <kbd class="k">3</kbd> defend · <kbd class="k">4</kbd> march (pick on the map)</li><li><b>Start:</b> raise your banner (E). Gather wood and berries; your pack (30) empties at your banner or a storehouse.</li><li><b>Settlers</b> arrive when you have room and food. Give them jobs in Town. Houses make room.</li><li><b>Scouts</b> (Barracks) spy on other kingdoms: send them from the Army panel. Their reports show in Kingdoms (P).</li><li><b>Barracks</b> turn settlers into guards and soldiers, paid for in materials. A Smithy unlocks swords and mail; a Stable keeps horses for knights.</li><li><b>Night</b> brings zombies, wolves and bandits to anyone outside your land. Build walls, towers and gates.</li><li><b>Win</b> by destroying every other kingdom's banner, hall or keep. Raid with torches, march armies, sign truces, break them.</li><li>When time runs out, <b>sudden death</b>: every heart crumbles. The strongest keep lasts longest.</li></ul></div>`}
 /* ---------- HUD ---------- */
 let hudT=0;
 function fmtT(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -2282,15 +2475,15 @@ function hud(dt){hudT-=dt;if(hudT>0)return;hudT=.2;const T=myT();if(!T)return;
   $('#hpI').style.width=(ME.hp/ME.max*100)+'%';$('#hpT').textContent=Math.ceil(ME.hp)+' / '+ME.max;{const hb=$('#hhB');hb.hidden=!ME.mount;if(ME.mount){$('#hhI').style.width=Math.max(0,ME.hhp/ME.hmax*100)+'%';$('#hhT').textContent='Horse '+Math.max(0,Math.ceil(ME.hhp))+' · '+Math.round(ME.hv||0)+' pace/s'}}
   if(ME.watch){const W=ST;$('#popT').textContent=W?`Pop ${W.pop}`:`${TEAMS.filter(t=>t.alive&&!t.hidden).length} kingdoms left`;$('#armyT').textContent=W?`Army ${W.army}`:'';$('#hpI').parentNode.hidden=true}else{$('#popT').textContent=`Pop ${T.pop}/${T.cap}`;$('#armyT').textContent=`Army ${myArmy().length}${T.army>myArmy().length?' ('+T.army+')':''}`}
   const ph=dayPhase(),night=ph>=NIGHTF;const left=night?(1-ph)*DAYLEN:(NIGHTF-ph)*DAYLEN;$('#dayT').textContent=(night?'Night ':'Day ')+nightNo();
-  const L=MATCH.len*60;$('#clkT').innerHTML=CROWN&&CROWN.t>=0?`<span class="warn">${esc(tName(CROWN.t))} crowned in ${fmtT(Math.max(0,CROWN.at-TIME))}</span>`:SUDDEN?'<span class="warn">Sudden death</span>':`${night?'Dawn':'Night'} in ${fmtT(left)} · ${fmtT(L-TIME)} left`;
+  $('#clkT').innerHTML=CROWN&&CROWN.t>=0?`<span class="warn">${esc(tName(CROWN.t))} crowned in ${fmtT(Math.max(0,CROWN.at-TIME))}</span>`:`${night?'Dawn':'Night'} in ${fmtT(left)} · ${fmtT(TIME)} played`;
   $('#stock').hidden=!!ME.watch;if(ME.watch)document.querySelectorAll('#btns .ib').forEach(b=>{if(!['p','m','h'].includes(b.dataset.k))b.hidden=true});
   let s='';for(const r of RES){const cap=CAPRES.includes(r)&&T.scap?T.scap:0,v=Math.floor(T.stock[r]),full=cap&&v>=cap;s+=`<div class="chip card${full?' full':''}" title="${cap?'Storage limit '+cap+' — build Storehouses to hold more':''}"><i style="background:#${RESC[r].toString(16).padStart(6,'0')}"></i>${v}${cap&&v>=cap*.75?`<small>/${cap}</small>`:''} ${r}</div>`}
-  const pn=packN();if(pn)s+=`<div class="chip card pk">Pack ${pn}/${PACK}</div>`;s+=`<div class="chip card pk">${ME.drive?'Driving a '+(KN[(UNITS.get(ME.drive)||{}).k]||'machine').toLowerCase()+' · ':''}${WPN[ME.wpn].n}${WPN[ME.wpn].id==='jav'?' · '+ME.javs+' left':WPN[ME.wpn].ranged?' · '+ME.arrows+' arrows':''}${ME.shield?' · shield':''}${Object.keys(ME.wpns).length>1?' <span style="opacity:.55">Q</span>':''}</div>`;if(kbAim()&&!TOUCH)s+=`<div class="chip card pk" title="The mouse is resting, so you face where you walk and attacks lock on to the nearest enemy in front (red ring). Move the mouse to aim by hand.">⌨ Auto-aim</div>`;if(ME.couchV>0)s+=`<div class="chip card pk" style="background:#fff2c2">Lance down · ${ME.couchV<5?'poke '+(2+ME.couchV*.5).toFixed(0):'hits for '+Math.round(lanceDmg(ME.couchV))}</div>`;$('#stock').innerHTML=s;
+  const pn=packN();if(pn)s+=`<div class="chip card pk">Pack ${pn}/${packCap()}</div>`;s+=`<div class="chip card pk">${ME.drive?'Driving a '+(KN[(UNITS.get(ME.drive)||{}).k]||'machine').toLowerCase()+' · ':''}${WPN[ME.wpn].n}${WPN[ME.wpn].id==='jav'?' · '+ME.javs+' left':WPN[ME.wpn].ranged?' · '+ME.arrows+' arrows':''}${ME.shield?' · shield':''}${Object.keys(ME.wpns).length>1?' <span style="opacity:.55">Q</span>':''}</div>`;if(kbAim()&&!TOUCH)s+=`<div class="chip card pk" title="The mouse is resting, so you face where you walk and attacks lock on to the nearest enemy in front (red ring). Move the mouse to aim by hand.">⌨ Auto-aim</div>`;if(ME.couchV>0)s+=`<div class="chip card pk" style="background:#fff2c2">Lance down · ${ME.couchV<5?'poke '+(2+ME.couchV*.5).toFixed(0):'hits for '+Math.round(lanceDmg(ME.couchV))}</div>`;$('#stock').innerHTML=s;
   let k='';for(const o of TEAMS){const al=o.alive&&!(o.hidden&&o.id!==MYTEAM);const rel=ME.watch||o.id===MYTEAM?'':!al?'':DIP[MYTEAM][o.id]>0?'<small>truce</small>':'<small class="war">war</small>';const hasP=MATCH&&Object.values(MATCH.assign).includes(o.id);k+=`<div class="kg${al&&!o.hidden?'':' dead'}"><span class="sw" style="background:${o.css}"></span><b data-t="${o.id}" style="cursor:${specOn()?'pointer':'default'}">${esc(o.name)}${o.id===MYTEAM&&!ME.watch?(o.hidden?' (hiding)':' (you)'):hasP?'':' · bot'}</b>${rel}<span style="color:#66645f">${al&&!o.hidden?o.pop:''}</span></div>`}
   k+=`<div class="kg" style="margin-top:4px"><span class="sw" style="background:${SHRINE.owner>=0?TEAMS[SHRINE.owner].css:'#c58cff'}"></span><b>Shrine</b><span style="color:#66645f">${SHRINE.owner>=0?esc(TEAMS[SHRINE.owner].name):SHRINE.cap>=0&&SHRINE.prog>0?Math.round(SHRINE.prog*100)+'%':'unclaimed'}</span></div>`;
   $('#kList').innerHTML=k;$('#kAlive').textContent=TEAMS.filter(t=>t.alive&&!t.hidden).length+' left';
   // hint
-  let h=null;if(specOn()){const sh=specHud();h=['Tab',`${sh} · Tab next · F the fighting · WASD fly${ME.watch&&NET.mode==='solo'?' · [ ] speed ×'+SPEC.speed:''}`]}else if(GHOST)h=['Click',`Place ${BT[GHOST.type].n} · R rotate · Esc cancel`+(GHOST.ok?'':' — '+(GHOST.why||''))];else if(!ME.spec)h=hintFor(nearest())||hintFor(workTarget());
+  let h=null;if(specOn()){const sh=specHud();h=['Tab',`${sh} · Tab next · F the fighting · WASD fly${ME.watch&&NET.mode==='solo'?' · [ ] speed ×'+SPEC.speed:''}`]}else if(GHOST)h=null;else if(!ME.spec)h=hintFor(nearest())||hintFor(workTarget());if(h&&h[0]==='Click'&&kbAim())h=['Space',h[1]];
   if(!h&&!T.heart&&!ME.spec)h=['E','Raise your banner where you want your kingdom'];
   if(!h&&!ME.spec&&!ME.in){const B=hoverBld();if(B&&B.team===MYTEAM&&B.type!=='heart'&&UPG[B.type]&&UPG[B.type][B.lvl|0]&&B.prog>=1)h=['U',`Upgrade the ${bName(B)} to ${UPG[B.type][B.lvl|0].n}`]}
   const hi=$('#hint');if(h){hi.hidden=false;hi.innerHTML=`<kbd>${h[0]}</kbd>${esc(h[1])}`}else hi.hidden=true;
@@ -2376,7 +2569,7 @@ function drawLobby(){const ppl=lobbyPeople();if(!LOB.host){const h=ppl.find(p=>p
   if(LOB.myTeam>=LOB.kc)LOB.myTeam=0;const solo=NET.mode==='solo';if(LOB.watch)LOB.myTeam=-1;
   const seg=(key,vals,lbl)=>`<div class="set"><span>${lbl}</span><div class="seg">${vals.map(([v,n])=>`<button class="ib${LOB[key]===v?' on':''}" data-set="${key}" data-v="${v}"${LOB.host?'':' disabled'}>${n}</button>`).join('')}</div></div>`;
   let h=`${HALL.on?`<button class="ib" id="bMin" style="float:right">${$('#scrLobby').classList.contains('min')?'Show':'Hide'} (L)</button>`:''}<h1>${LOB.watch?'Bot match':solo?'Practice match':'Match lobby'}<small>${LOB.watch?'Every kingdom is a bot. You fly about and watch.':solo?'You against bot kingdoms.':(NET.mode==='peer'?`Match code <b class="code">${esc(LOB.code.toUpperCase())}</b> · friends enter it on the title screen, or send them <a href="#" id="cpLink">this link</a><br><span id="netSt" style="font-size:12px;color:#8a867d;cursor:pointer;text-decoration:underline dotted" title="Click to test the connection">${NET.game&&NET.game.statusText?esc(NET.game.statusText()):''}</span>`:'Code '+esc(LOB.code)+' · friends who open this page see it under Open matches')}</small></h1>
-  ${seg('kc',[[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7'],[8,'8']],'Kingdoms')}${seg('diff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'Bot skill')}${seg('len',[[30,'30 min'],[45,'45 min'],[60,'60 min']],'Sudden death at')}
+  ${seg('kc',[[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7'],[8,'8']],'Kingdoms')}${seg('diff',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'Bot skill')}
   <h3>Pick a kingdom${solo?'':' — share one with friends to play as a team'}</h3><div class="teams">`;
   for(let i=0;i<LOB.kc;i++){const D=TEAMS_DEF[i],ps=ppl.filter(p=>p.tm===i);h+=`<div class="team${(LOB.myTeam===i)?' me':''}" data-team="${i}"><h4><span class="sw" style="background:${D.css}"></span>${D.n}</h4>${ps.length?ps.map(p=>`<div>${esc(p.nm)}${p.me?' (you)':''}${p.h?' ★':''}</div>`).join(''):`<div class="bot">Bot · ${LOB.diff}</div>`}</div>`}
   if(!LOB.watch){const ws=ppl.filter(p=>p.tm<0);h+=`<div class="team${LOB.myTeam===-1?' me':''}" data-team="-1"><h4>Just watch</h4>${ws.length?ws.map(p=>`<div>${esc(p.nm)}${p.me?' (you)':''}</div>`).join(''):'<div class="bot">Fly about and spectate</div>'}</div>`}
@@ -2395,7 +2588,7 @@ function hostStart(){au();const ppl=lobbyPeople();const kc=LOB.kc,teams=[],assig
 function onStartMsg(cfg,from){if(!cfg||!Array.isArray(cfg.teams))return;HOSTPEER=from;if(MATCH){if(cfg.seed===MATCH.seed){MATCH.assign=cfg.assign;MATCH.names=cfg.names;if(MATCH.assign[MYPEER]!=null&&ME.spec&&ME.pendingJoin){ME.pendingJoin=0;ME.spec=false;MYTEAM=MATCH.assign[MYPEER];spawnMe()}}return}
   IS_HOST=false;beginMatch(cfg)}
 function beginMatch(cfg){if(HALL.leaving)return;if(HALL.on){hallLeave(()=>beginMatchNow(cfg));return}beginMatchNow(cfg)}
-function beginMatchNow(cfg){$('#scrLobby').hidden=true;$('#scrTitle').hidden=true;clearInterval(titleScreen.iv);
+function beginMatchNow(cfg){musStop();if(document.getElementById('musBtn'))document.getElementById('musBtn').hidden=true;$('#scrLobby').hidden=true;$('#scrTitle').hidden=true;clearInterval(titleScreen.iv);
   setupMatch(cfg);TIME=cfg.t||0;ME.name=NAME;const mine=cfg.assign[MYPEER];
   if(mine==null){MYTEAM=0;if(LOB.myTeam===-1)startWatch();else{ME.spec=true;lateJoin()}}else{MYTEAM=mine;spawnMe()}
   for(const id of ['#left','#stock','#mini','#miniTag','#kings'])$(id).hidden=false;if(TOUCH){$('#joy').hidden=false;$('#tbtns').hidden=false}
@@ -2437,6 +2630,36 @@ $('#kList').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if
 
 function keeperUp(type){const B=ME.in&&BLDS.get(ME.in);if(!B||B.type!==type||B.team!==MYTEAM)return'';const L=UPG[type]&&UPG[type][B.lvl|0];if(!L)return'';const H=heartOf(MYTEAM),lock=L.need&&(!H||H.lvl<L.need);
   return `<div class="ph">This building</div>`+row(`Upgrade to ${L.n}`,`${costTxt(L.cost)} · ${L.d}${lock?' · needs a '+(L.need===2?'Keep':'Town Hall'):''}`,Bt('Upgrade',()=>{act({k:'bup',id:B.id});sfx.build()},{dis:lock||B.prog<1||!stockOk(L.cost)}),lock)}
+/* ---------- lobby music: a small medieval tune played live with WebAudio (no files) ---------- */
+const MUS={on:true,g:null,wet:null,iv:0,next:0,step:0,song:null,playing:false};
+try{MUS.on=localStorage.getItem('gh_music')!=='0'}catch(e){}
+const MSC=[0,2,3,5,7,9,10],mHz=m=>440*Math.pow(2,(m-69)/12),mDeg=(d,o=0)=>50+12*(Math.floor(d/7)+o)+MSC[((d%7)+7)%7];
+function musSong(){let s=0x5eed1;const r=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const RH=[[2,2,2,2],[3,1,2,2],[4,2,2],[2,2,4],[1,1,2,4],[2,1,1,4],[6,2],[3,1,4]];
+  const sect=chords=>{const bars=[];let d=9;chords.forEach((c,bi)=>{const last=bi===chords.length-1,rh=last?[4,4]:bi===3?[2,2,4]:RH[Math.floor(r()*RH.length)];let st=0;const ev=[];
+      rh.forEach((len,ni)=>{const strong=st%4===0;const tones=[c,c+2,c+4].map(x=>x+7);if(last&&ni===rh.length-1)d=7;else if(strong){let best=tones[0],bd=99;for(const tn of tones){const q=Math.abs(tn-d)+r()*1.5;if(q<bd){bd=q;best=tn}}d=best}else d=Math.max(5,Math.min(13,d+[-2,-1,-1,1,1,2][Math.floor(r()*6)]));
+        if(!(r()<.08&&!strong))ev.push({s:st,len,d});st+=len});bars.push({c,ev})});return bars};
+  const A=sect([0,6,2,4,0,3,6,0]),B=sect([2,6,0,4,2,3,4,4]);return[...A,...A,...B,...A]}
+function musInit(){const a=au();if(!a)return null;if(!MUS.g){const g=a.createGain();g.gain.value=0;const d=a.createDelay(1);d.delayTime.value=.28;const fb=a.createGain();fb.gain.value=.3;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2000;d.connect(lp);lp.connect(fb);fb.connect(d);const wet=a.createGain();wet.gain.value=.4;g.connect(a.destination);g.connect(d);lp.connect(wet);wet.connect(a.destination);MUS.g=g;MUS.wet=wet}return a}
+function mPluck(a,f,t,v){const o=a.createOscillator(),o2=a.createOscillator(),lp=a.createBiquadFilter(),g=a.createGain();o.type='triangle';o2.type='sawtooth';o.frequency.value=f;o2.frequency.value=f*1.003;lp.type='lowpass';lp.frequency.setValueAtTime(3200,t);lp.frequency.exponentialRampToValueAtTime(500,t+.5);const g2=a.createGain();g2.gain.value=.35;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+1.1);o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(MUS.g);o.start(t);o2.start(t);o.stop(t+1.15);o2.stop(t+1.15)}
+function mFlute(a,f,t,dur,v){const o=a.createOscillator(),o2=a.createOscillator(),lfo=a.createOscillator(),lg=a.createGain(),g=a.createGain(),g2=a.createGain();o.type='sine';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*2;g2.gain.value=.12;lfo.frequency.value=5.2;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.007,t+Math.min(.35,dur*.6));lfo.connect(lg);lg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.06);g.gain.setValueAtTime(v*.85,t+Math.max(.07,dur-.08));g.gain.exponentialRampToValueAtTime(.0006,t+dur+.12);o.connect(g);o2.connect(g2);g2.connect(g);g.connect(MUS.g);for(const x of[o,o2,lfo]){x.start(t);x.stop(t+dur+.15)}}
+function mDrone(a,f,t,dur,v){for(const [m,vv] of [[1,v],[1.5,v*.45],[2,v*.25]]){const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f*m;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vv,t+.4);g.gain.setValueAtTime(vv,t+dur-.1);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.5);o.connect(g);g.connect(MUS.g);o.start(t);o.stop(t+dur+.55)}}
+function mDrum(a,t,v,hi){const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(hi?220:120,t);o.frequency.exponentialRampToValueAtTime(hi?140:55,t+.18);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+(hi?.12:.4));o.connect(g);g.connect(MUS.g);o.start(t);o.stop(t+.45)}
+const MBPM=92;
+function musTick(){const a=AC;if(!a||!MUS.playing)return;const st=60/MBPM/2;if(MUS.next<a.currentTime)MUS.next=a.currentTime+.05;
+  while(MUS.next<a.currentTime+.25){const t=MUS.next,i=MUS.step,bar=MUS.song[Math.floor(i/8)%MUS.song.length],s=i%8,c=bar.c;
+    if(s===0)mDrone(a,mHz(mDeg(c,-1)),t,st*8,.05);
+    const arp=[0,4,7,9,7,4,2,4][s];mPluck(a,mHz(mDeg(c+arp,0)),t,s===0?.07:.045);
+    if(s===0||s===4)mDrum(a,t,s===0?.16:.1,false);else if(s===6||(s===3&&Math.floor(i/8)%2))mDrum(a,t,.04,true);
+    for(const e of bar.ev)if(e.s===s)mFlute(a,mHz(mDeg(e.d,0)),t,e.len*st*.95,.06);
+    MUS.step++;MUS.next+=st}}
+function musStart(){if(!MUS.on||MUS.playing||MATCH)return;const a=musInit();if(!a)return;if(a.state==='suspended')a.resume();if(!MUS.song)MUS.song=musSong();MUS.playing=true;MUS.next=a.currentTime+.1;MUS.g.gain.cancelScheduledValues(a.currentTime);MUS.g.gain.setValueAtTime(Math.max(.0001,MUS.g.gain.value),a.currentTime);MUS.g.gain.exponentialRampToValueAtTime(.75,a.currentTime+2.5);clearInterval(MUS.iv);MUS.iv=setInterval(musTick,50);musBtn()}
+function musStop(){if(!MUS.playing)return;MUS.playing=false;const a=AC;if(a&&MUS.g){MUS.g.gain.cancelScheduledValues(a.currentTime);MUS.g.gain.setValueAtTime(Math.max(.0001,MUS.g.gain.value),a.currentTime);MUS.g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+1.5)}setTimeout(()=>{if(!MUS.playing)clearInterval(MUS.iv)},1600);musBtn()}
+function musBtn(){let b=document.getElementById('musBtn');if(!b){b=document.createElement('button');b.id='musBtn';b.className='ib';b.style.cssText='position:fixed;right:12px;bottom:12px;z-index:60;font-size:14px;padding:6px 12px';b.onclick=e=>{e.stopPropagation();MUS.on=!MUS.on;try{localStorage.setItem('gh_music',MUS.on?'1':'0')}catch(err){}if(MUS.on)musStart();else musStop();musBtn()};document.body.appendChild(b)}b.hidden=!!MATCH;b.textContent=MUS.on?'♪ Music on':'♪ Music off';b.classList.toggle('on',MUS.on)}
+for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{if(!MATCH&&MUS.on)musStart()},true);
+setTimeout(musBtn,300);
 
 /* ---------- the lobby hall: a small medieval room where everyone waits for the match ---------- */
 const HX=0,HZ=4000,HW=20,HD=14;
