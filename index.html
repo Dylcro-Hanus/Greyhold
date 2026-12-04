@@ -666,7 +666,7 @@ const dayPhase=()=>((TIME+DAYLEN*.08)%DAYLEN)/DAYLEN, isNight=()=>dayPhase()>=NI
 const tName=t=>t===8?'the night':t===9?'the wild':(TEAMS[t]?TEAMS[t].name:'?');
 /* ---------- buildings ---------- */
 const BG=new Map(),BGC=24;const bgk=(i,j)=>i*10000+j;
-function bFoot(B){const t=BT[B.type],a=(B.rot||0)*Math.PI/4,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));const w=B.type==='heart'?HEART_W[B.lvl||0]:t.w,d=B.type==='heart'?HEART_W[B.lvl||0]:t.d;return{hw:(w*c+d*s)/2,hd:(w*s+d*c)/2,w,d,a}}
+function bFoot(B){const t=BT[B.type],a=(+B.rot||0)*Math.PI/4,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));const w=B.type==='heart'?HEART_W[B.lvl||0]:t.w,d=B.type==='heart'?HEART_W[B.lvl||0]:t.d;return{hw:(w*c+d*s)/2,hd:(w*s+d*c)/2,w,d,a}}
 const HEART_W=[5,9,12];
 function bLocal(B,x,z){const f=bFoot(B),c=Math.cos(f.a),s=Math.sin(f.a);return{lx:(x-B.x)*c-(z-B.z)*s,lz:(x-B.x)*s+(z-B.z)*c,f}}
 function bWorld(B,lx,lz){const a=bFoot(B).a,c=Math.cos(a),s=Math.sin(a);return{x:B.x+lx*c+lz*s,z:B.z-lx*s+lz*c}}
@@ -683,28 +683,34 @@ const MASON=['palisade','wall','gate','tower','outpost','spikes','ballista'];
 const bMax=B=>(B.type==='heart'?HEART_LV[B.lvl||0].hp:B.lvl&&UPG[B.type]?UPG[B.type][B.lvl-1].hp:BT[B.type].hp)*(MASON.includes(B.type)&&TEAMS[B.team]&&TEAMS[B.team].tech&&TEAMS[B.team].tech.masonry?1.3:1);
 const BW={torch:1,infirm:30,heart:60,house:16,store:20,farm:10,barracks:36,smithy:32,stable:28,tower:26,palisade:4,wall:8,gate:12,spikes:3,outpost:22,workshop:34,ballista:20,trap:2};
 const terrR=B=>!B?0:B.type==='heart'?HEART_LV[B.lvl||0].r:B.type==='outpost'&&B.prog>=1?30:0;
-/* ---------- the border wall: one purchase lays an eight-sided ring just inside your land, with a gate on each side ---------- */
-function ringK(H){const r=HEART_LV[H.lvl||0].r;return Math.max(2,Math.floor((r-1.5)/1.0824/7.243))}
-function ringPlan(team,type){const H=heartOf(team);if(!H)return[];const k=ringK(H),a=7.243*k,out=[];
-  for(let j=0;j<8;j++){const ph=j*Math.PI/4,cx=H.x+Math.cos(ph)*a,cz=H.z+Math.sin(ph)*a,tx=-Math.sin(ph),tz=Math.cos(ph);const rot=((-j-2)%8+8)%8;
-    for(let i=0;i<k;i++){const o=-k*3+3+6*i;out.push({x:+(cx+tx*o).toFixed(2),z:+(cz+tz*o).toFixed(2),rot,type:j%2===0&&i===Math.floor(k/2)?'gate':type})}}return out}
+/* ---------- the border wall: one purchase lays a perfect circle of palisade just inside your land, with evenly spaced gates ---------- */
+function ringK(H){return (H.lvl||0)+2}
+function ringGeo(H){const R=HEART_LV[H.lvl||0].r-.8,q=R>=30?8:4,N=q*Math.ceil(2*Math.PI*R/(5.4*q));return{R,N,gates:q}}
+function ringPlan(team,type){const H=heartOf(team);if(!H)return[];const{R,N,gates}=ringGeo(H),out=[];
+  for(let i=0;i<N;i++){const th=(i+.5)*2*Math.PI/N,a=-th-Math.PI/2;const rot=+((((a/(Math.PI/4))%8)+8)%8).toFixed(4);out.push({x:+(H.x+Math.cos(th)*R).toFixed(2),z:+(H.z+Math.sin(th)*R).toFixed(2),rot,type:i%(N/gates)===0?'gate':type})}return out}
 function ringCost(team,type){const P=ringPlan(team,type);const c={};let n=0;for(const s of P){if(ringSegAt(team,s))continue;n++;for(const[k,v]of Object.entries(BT[s.type].cost))c[k]=(c[k]||0)+v}return{c,n,P}}
 function ringSegAt(team,s){let hit=null;nearBlds(s.x,s.z,4,B=>{if(!hit&&B.team===team&&B.ring&&Math.hypot(B.x-s.x,B.z-s.z)<.6)hit=B});return hit}
 function ringSegs(team){return[...BLDS.values()].filter(B=>B.team===team&&B.ring)}
 function buildRing(t,type,T){const{P}=ringCost(t,type);let placed=0,blocked=0;
-  for(const s of P){if(ringSegAt(t,s))continue;const r=canPlace(t,s.type,s.x,s.z,s.rot);if(!r.ok){blocked++;continue}const B=makeBld(s.type,t,s.x,s.z,s.rot,0);B.ring=1;B.unpaid={...BT[s.type].cost};placed++}
+  for(const s of P){if(ringSegAt(t,s))continue;const r=canPlace(t,s.type,s.x,s.z,s.rot,undefined,true);if(!r.ok){blocked++;continue}
+    // loose fence pieces of your own in the way are folded into the ring
+    nearBlds(s.x,s.z,5,o=>{if(o.team===t&&WALLISH.has(o.type)&&!o.ring&&o.type!=='gate'&&o.type!=='torch'&&o.type!=='trap'&&Math.hypot(o.x-s.x,o.z-s.z)<3){ev({k:'bx',id:o.id,f:0});remBld(o.id)}});
+    const B=makeBld(s.type,t,s.x,s.z,s.rot,0);B.ring=1;B.unpaid={...BT[s.type].cost};placed++;nearNodes(B.x,B.z,5,n=>{if(NHP[n]>0&&bContains(B,NX[n],NZ[n],.9))ev({k:'n',i:n,h:0})})}
   T.ring={type,k:ringK(heartOf(t))};return{placed,blocked}}
+// traps, spikes, torches and towers may stand a little way outside the border, in front of the wall
+const EDGE_OK=new Set(['trap','spikes','torch','tower','ballista','palisade','wall']),EDGE_R=12;
+function nearTerr(team,x,z,m,ign){for(const B of BLDS.values())if(B.team===team&&B.id!==ign){const r=terrR(B);if(r&&(x-B.x)**2+(z-B.z)**2<(r+m)**2)return true}return false}
 function anyTerr(x,z){for(const B of BLDS.values()){if(B.team>=8)continue;const r=terrR(B);if(r&&(x-B.x)**2+(z-B.z)**2<r*r)return true}return false}
 function inTerr(team,x,z,ign){let ok=false;for(const B of BLDS.values())if(B.team===team&&B.id!==ign&&(x-B.x)**2+(z-B.z)**2<terrR(B)**2){ok=true;break}return ok}
 const heartOf=t=>TEAMS[t]&&TEAMS[t].heart?BLDS.get(TEAMS[t].heart):null;
 const hasB=(t,type)=>{for(const B of BLDS.values())if(B.team===t&&B.type===type&&B.prog>=1)return true;return false};
 function tierOf(t){const H=heartOf(t);if(!H)return 0;if(H.lvl>=2)return 3;if(H.lvl>=1)return 2;let h=0,f=0;for(const B of BLDS.values())if(B.team===t&&B.prog>=1){if(B.type==='house')h++;else if(B.type==='farm')f++}return h>=2&&f>=1?1:0}
-function canPlace(team,type,x,z,rot,ign){const T=TEAMS[team];if(!T)return{ok:0,why:'No kingdom'};if(type!=='heart'&&(BT[type].tier||0)>tierOf(team))return{ok:0,why:'Unlocks at '+TIERN[BT[type].tier]};
+function canPlace(team,type,x,z,rot,ign,ringOk){const T=TEAMS[team];if(!T)return{ok:0,why:'No kingdom'};if(type!=='heart'&&(BT[type].tier||0)>tierOf(team))return{ok:0,why:'Unlocks at '+TIERN[BT[type].tier]};
   if(type==='heart'){if(T.heart&&!ign)return{ok:0,why:'Already founded'};for(const t of TEAMS)if(t.heart&&t.heart!==ign){const h=BLDS.get(t.heart);if(h&&Math.hypot(h.x-x,h.z-z)<150)return{ok:0,why:'Too close to another kingdom'}}}
-  else{if(!T.heart)return{ok:0,why:'Raise your banner first'};const need=BT[type].need;if(need&&need.lvl&&(heartOf(team)||{}).lvl<need.lvl)return{ok:0,why:'Needs a Town Hall'};if(!inTerr(team,x,z,ign))return{ok:0,why:'Outside your land'}}
+  else{if(!T.heart)return{ok:0,why:'Raise your banner first'};const need=BT[type].need;if(need&&need.lvl&&(heartOf(team)||{}).lvl<need.lvl)return{ok:0,why:'Needs a Town Hall'};if(!inTerr(team,x,z,ign)){if(!EDGE_OK.has(type))return{ok:0,why:'Outside your land'};if(!nearTerr(team,x,z,EDGE_R,ign))return{ok:0,why:`Too far out: defences can go up to ${EDGE_R} paces past your border`}}}
   const B={type,x,z,rot,lvl:0};const f=bFoot(B);if(Math.abs(x)+f.hw>WS-6||Math.abs(z)+f.hd>WS-6)return{ok:0,why:'Edge of the world'};
   let bad=null;bCells(B,i=>{if(!bad&&BLOCK[i])bad='Blocked'});if(bad)return{ok:0,why:bad};
-  const me=WALLISH.has(type);nearBlds(x,z,24,o=>{if(bad||o.id===ign)return;const ow=WALLISH.has(o.type);let gp=0,ga=0,gb=0,za=0,zb=0;
+  const me=WALLISH.has(type);nearBlds(x,z,24,o=>{if(bad||o.id===ign)return;if(ringOk&&o.team===team&&!WALLISH.has(o.type))return;if(ringOk&&o.team===team&&WALLISH.has(o.type))return;const ow=WALLISH.has(o.type);let gp=0,ga=0,gb=0,za=0,zb=0;
     if(!me&&!ow){ga=gb=1}else if(me&&ow&&type!=='trap'&&type!=='torch'&&o.type!=='trap'&&o.type!=='torch'){ga=gb=-.05;za=zb=-.6}else{ga=gb=-.05}
     if(o.type==='gate'&&!(me&&BT[type].wall))zb=3.5;if(type==='gate'&&!(ow&&BT[o.type].wall))za=3.5;
     if(sat(rectOf(B,ga,za,type==='gate'||o.type==='gate'?0:0),rectOf(o,gb,zb)))bad=o.type==='gate'&&zb>0?'Keep the gateway clear':(!me&&!ow?'Too close — leave a walkway':'Something is in the way')});if(bad)return{ok:0,why:bad};
@@ -739,10 +745,17 @@ function moveEnt(e,dx,dz,r,team){const ox=e.x,oz=e.z;let nx=ox+dx,nz=oz+dz;
   if(isBlocked(nx,nz)){if(!isBlocked(nx,oz))nz=oz;else if(!isBlocked(ox,nz))nx=ox;else{nx=ox;nz=oz}}
   e.x=nx;e.z=nz;collide(e,r,team);if(isBlocked(e.x,e.z)){e.x=ox;e.z=oz}}
 let pathBudget=0,PATHMS=0;
-function goTo(u,x,z,sp,dt,arrive=1){if(u.slowT>TIME)sp*=.45;const dx=x-u.x,dz=z-u.z,d=Math.hypot(dx,dz);if(d<arrive){u.spd=0;return true}
+// settlers and soldiers crossing their own ring wall head for the best gate first, then carry on
+function viaGate(u,x,z){if(u.team>=8||u.k===12&&!u.led)return null;const T=TEAMS[u.team];if(!T||!T.ring)return null;const H=heartOf(u.team);if(!H)return null;
+  if(!u.vg||Math.abs(u.vg.x-x)>2.5||Math.abs(u.vg.z-z)>2.5){u.vg={x,z,pts:null};const R=ringGeo(H).R,ri=Math.hypot(u.x-H.x,u.z-H.z),rg=Math.hypot(x-H.x,z-H.z);
+    if((ri<R)!==(rg<R)&&Math.abs(rg-R)>1.2){let best=null,bc=1e12;const ins=ri<R;for(const G of ringSegs(u.team)){if(G.type!=='gate')continue;const a=Math.atan2(G.z-H.z,G.x-H.x),c=Math.cos(a),sn=Math.sin(a);const I={x:H.x+c*(R-2.6),z:H.z+sn*(R-2.6)},O={x:H.x+c*(R+2.6),z:H.z+sn*(R+2.6)};const P=ins?[I,O]:[O,I];const q=Math.hypot(P[0].x-u.x,P[0].z-u.z)+Math.hypot(x-P[1].x,z-P[1].z);if(q<bc){bc=q;best=P}}
+      if(best&&bc<Math.hypot(x-u.x,z-u.z)*6+60)u.vg.pts=best}}
+  const P=u.vg.pts;if(!P||!P.length)return null;if(Math.hypot(P[0].x-u.x,P[0].z-u.z)<1.7){P.shift();u.path=null;u.goal=null;if(!P.length)return null}return P[0]}
+function goTo(u,x,z,sp,dt,arrive=1){if(Math.hypot(x-u.x,z-u.z)>arrive+1.5){const V=viaGate(u,x,z);if(V){goTo0(u,V.x,V.z,sp,dt,.8);return false}}return goTo0(u,x,z,sp,dt,arrive)}
+function goTo0(u,x,z,sp,dt,arrive=1){if(u.slowT>TIME)sp*=.45;const dx=x-u.x,dz=z-u.z,d=Math.hypot(dx,dz);if(d<arrive){u.spd=0;return true}
   let tx=x,tz=z;
   if(d>arrive+1.5){const tol=Math.max(2.5,d*.25);if(!u.goal||Math.abs(u.goal.x-x)>tol||Math.abs(u.goal.z-z)>tol){u.goal={x,z};u.path=null;u.pi=0;u.pathAsk=1}
-    if(u.pathAsk&&pathBudget>0&&PATHMS<3.5&&TIME>=(u.pathNext||0)){u.pathAsk=0;u.pathNext=TIME+1.2;if(lineFree(u.x,u.z,x,z,u.team))u.path=null;else{pathBudget--;const t0=performance.now();u.path=findPath(u.x,u.z,x,z,u.team,clamp(Math.round(d*70),2500,22000));u.pi=0;PATHMS+=performance.now()-t0;u.pathFail=!!PATHFAIL;if(PATHFAIL)u.pathNext=TIME+3.5;
+    if(u.pathAsk&&pathBudget>0&&PATHMS<3.5&&TIME>=(u.pathNext||0)){u.pathAsk=0;u.pathNext=TIME+1.2;if(lineFree(u.x,u.z,x,z,u.team))u.path=null;else{pathBudget--;const t0=performance.now();u.path=findPath(u.x,u.z,x,z,u.team,clamp(Math.round(d*90),5000,24000));u.pi=0;PATHMS+=performance.now()-t0;u.pathFail=!!PATHFAIL;if(PATHFAIL)u.pathNext=TIME+3.5;
         if(PATHFAIL&&u.k===1){const T=TEAMS[u.team];if(T&&!T.bot&&TIME-(T.noGateT||-99)>90&&inTerr(u.team,x,z)){T.noGateT=TIME;ev({k:'nogate',t:u.team})}}}}
     if(u.path&&u.pi<u.path.length){const p=u.path[u.pi];if(Math.hypot(p.x-u.x,p.z-u.z)<1.1)u.pi++;else{tx=p.x;tz=p.z}}}
   if(u.det&&TIME<u.det.t){tx=u.det.x;tz=u.det.z}
@@ -753,7 +766,7 @@ function goTo(u,x,z,sp,dt,arrive=1){if(u.slowT>TIME)sp*=.45;const dx=x-u.x,dz=z-
     const side=u.stuck%2?1:-1,nx=-ez/ed*side,nz=ex/ed*side;let px=u.x+nx*4-ex/ed,pz=u.z+nz*4-ez/ed;if(isBlocked(px,pz)){px=u.x-nx*4-ex/ed;pz=u.z-nz*4-ez/ed}u.det={x:px,z:pz,t:TIME+.8+Math.min(1.2,u.stuck*.3)};if(u.stuck>6){u.stuck=0;u.det=null}}else{u.stuck=0}u.stT=0;u.lpx=u.x;u.lpz=u.z}
   return false}
 /* ---------- damage ---------- */
-function dmgUnit(u,d,byTeam,byRef){if(u.dead)return;if(isSiege(u.k)){const sb=byRef&&byRef.t==='b'&&BLDS.get(byRef.id),su=byRef&&byRef.t==='u'&&UNITS.get(byRef.id);if(!((sb&&sb.type==='ballista')||(su&&isSiege(su.k))))d*=techOf(u.team).ssram?.3:.5}if(u.champ)d*=.8;u.hp-=d;u.hitT=.25;u.dirty=1;u.lastBy=byRef;u.lastHit=TIME;if(byTeam!=null&&u.k===1)u.fl=4;
+function dmgUnit(u,d,byTeam,byRef){if(u.dead)return;if(isSiege(u.k)){const sb=byRef&&byRef.t==='b'&&BLDS.get(byRef.id),su=byRef&&byRef.t==='u'&&UNITS.get(byRef.id);if(!((sb&&sb.type==='ballista')||(su&&isSiege(su.k))))d*=techOf(u.team).ssram?.3:.5}if(u.champ)d*=.8;u.hp-=d;u.hitT=.25;u.dirty=1;u.lastBy=byRef;u.lastHit=TIME;if(byTeam!=null&&u.k===1&&!((u.job==='star'||u.job==='gold')&&byRef&&byRef.t==='u'&&(UNITS.get(byRef.id)||{}).k===1))u.fl=4;
   if(u.hp<=0)killUnit(u,byTeam,byRef)}
 function killUnit(u,byTeam,byRef){if(u.k===13&&u.held){ev({k:'msg',t:u.team,s:'Your scout was killed before he could get home. What he saw is lost.',c:'bad'});u.held=null}if(u.driver){dmgPlayer(u.driver,25,byTeam);ev({k:'drive',p:u.driver,id:0});u.driver=null}if(u.k===17&&byTeam!=null&&byTeam<8&&TEAMS[byTeam]){TEAMS[byTeam].stock.starsteel+=3;ev({k:'msg',t:byTeam,s:'A stone guardian falls. Its heart was starsteel: +3.',c:'gold'})}u.dead=1;u.hp=0;UNITS.delete(u.id);ev({k:'rm',id:u.id,f:1,x:Math.round(u.x*10)/10,z:Math.round(u.z*10)/10});
   if(u.team<8&&TEAMS[u.team]){TEAMS[u.team].lost++;if(u.k>=2&&u.k<=6||u.k===13||u.k===14)ev({k:'msg',t:u.team,s:u.k===13?'One of your scouts was caught and killed.':`A ${KN[u.k].toLowerCase()} of yours has fallen.`,c:'bad',q:u.k===13?0:1})}
@@ -795,7 +808,7 @@ function checkWin(){if(OVER)return;const al=TEAMS.filter(t=>t.alive&&!t.hidden);
 function occupied(B,team){for(const p of PLAYERS.values())if(p.in===B.id&&!p.dead&&hostile(team,p.team))return true;for(const o of UNITS.values())if((o.hid===B.id||o.in===B.id)&&hostile(team,o.team))return true;return false}
 function techOf(t){return t<8&&TEAMS[t]&&TEAMS[t].tech||{}}
 function dmgMult(u){if(u.team>=8)return 1;const T=TEAMS[u.team];if(!T)return 1;const tc=techOf(u.team);let m=1;const sol=isSoldier(u.k)||u.k===2,ranged=UD[u.k].ranged&&!isSiege(u.k);
-  if(sol&&!isSiege(u.k)){if(T.steel)m*=1.25;if(tc.starsteel)m*=1.25;if(!ranged&&tc.blades)m*=1.15;if((u.aura||0)>TIME)m*=1.15}if(ranged&&tc.fletch)m*=1.2;if(isSiege(u.k)&&tc.engineering)m*=1.3;if(SHRINE.owner===u.team&&sol)m*=1.1;if(u.champ)m*=1.5;return m}
+  if(sol&&!isSiege(u.k)){if(T.steel)m*=1.25;if(tc.starsteel)m*=1.25;if(!ranged&&tc.blades)m*=1.15;if((u.aura||0)>TIME)m*=1.15}if(ranged&&tc.fletch)m*=1.2;if(isSiege(u.k)&&tc.engineering)m*=1.3;if(SHRINE.owner===u.team&&sol)m*=1.1;if(u.k===1&&(u.job==='star'||u.job==='gold'))m*=3;if(u.champ)m*=1.5;return m}
 function reachOf(u){const D=UD[u.k];return D.ranged&&!isSiege(u.k)&&techOf(u.team).fletch?D.reach*1.15:D.reach}
 function spdOf(u){return UD[u.k].spd*(isCav(u.k)&&techOf(u.team).horseman?1.2:1)}
 function hpMult(t,k){const T=TEAMS[t],tc=techOf(t);let m=1;if(T.drill&&k!==13)m*=1.2;if(tc.veterans&&isSoldier(k))m*=1.15;if(tc.starsteel&&isSoldier(k)&&!isSiege(k))m*=1.15;if(tc.horseman&&isCav(k))m*=1.2;if(tc.engineering&&isSiege(k))m*=1.3;return m}
@@ -811,12 +824,14 @@ function attack(u,ref,o,dt){const D=UD[u.k],isB=ref.t==='b';let tx=o.x,tz=o.z,re
   if(D.ranged){const L=leadPt(o,u.x,u.z,isB?{x:tx,z:tz}:null);fireArrow(u.x,u.z,L.x,L.z,u.team,dm,{t:'u',id:u.id},D.reach*1.3);return}
   u.swing={t:.17,ref,dm}}
 // a melee swing lands only if the target is still in front of the blade when it comes down
+// when a building is being smashed apart, everyone sheltering inside spills out of the door (attackers never go in)
+function evictFrom(B){if(TIME-(B.evT||-99)<2)return;B.evT=TIME;let n=0;for(const o of UNITS.values())if((o.in===B.id||o.hid===B.id)&&!o.dead){o.in=0;o.hid=0;o.healB=0;const p=bWorld(B,rnd(-1.2,1.2),bFoot(B).d/2+1.4);o.x=p.x;o.z=p.z;o.dirty=1;if(o.k===1)o.fl=3;n++}if(n&&TIME-(B.breach||-99)>15){B.breach=TIME;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is being torn apart — the people inside have fled out!`,c:'bad',x:B.x,z:B.z})}}
 function resolveSwing(u){const sw=u.swing;u.swing=null;const ref=sw.ref,o=tgtObj(ref);if(!o)return;const D=UD[u.k],isB=ref.t==='b';
   if(!isB&&((o.in||o.hid||0)!==(u.in||0)))return;let tx=o.x,tz=o.z,extra=0;
   if(isB){const L=bLocal(o,u.x,u.z);const p=bWorld(o,clamp(L.lx,-L.f.w/2,L.f.w/2),clamp(L.lz,-L.f.d/2,L.f.d/2));tx=p.x;tz=p.z;extra=.6}else extra=(o.k===6||o.k===10||o.mount)?.55:.25;
   const dx=tx-u.x,dz=tz-u.z,d=Math.hypot(dx,dz);if(d>D.reach+extra)return;const fx=Math.sin(u.face),fz=Math.cos(u.face);if(d>.7&&(dx*fx+dz*fz)/d<.4)return;
   let dm=sw.dm;
-  if(isB){dmgBld(o,dm*bldMult(u),u.team);if(BLDS.has(o.id)&&ENTERABLE.includes(o.type)&&o.prog>=1&&o.hp<o.max*.45&&u.k!==6&&u.k!==8&&!isSiege(u.k)&&u.k!==17&&occupied(o,u.team)){u.in=o.id;const p=bWorld(o,0,bFoot(o).d/2-1);u.x=p.x;u.z=p.z;u.tgt=null;u.scan=0;u.dirty=1;if(TIME-(o.breach||-99)>15){o.breach=TIME;ev({k:'msg',t:o.team,s:`Enemies have broken into your ${bName(o)}!`,c:'bad',x:o.x,z:o.z})}}return}
+  if(isB){dmgBld(o,dm*bldMult(u),u.team);if(BLDS.has(o.id)&&o.hp<o.max*.45)evictFrom(o);return}
   if(ref.t==='u'){if(D.cav&&(isCav(o.k)||o.k===12))dm*=D.cav;if(u.k===6&&u.chg>0){dm*=1.6;u.chg=0}dmgUnit(o,dm,u.team,{t:'u',id:u.id})}
   else if(ref.t==='p'){if(D.cav&&o.mount)dm*=D.cav;dmgPlayer(ref.p,dm,u.team,u.x,u.z)}}
 /* arrows are real: they fly, and only hurt what they actually reach */
@@ -858,10 +873,13 @@ const slotPos=(u,ax,az,face)=>{const c=Math.cos(face),s=Math.sin(face),lx=u.sx||
 function ownerPos(u){if(!u.owner)return null;if(u.owner.startsWith('bot'))return null;const p=PLAYERS.get(u.owner);return p&&!p.dead?p:null}
 function nearestDrop(t,x,z){let best=null,bd=1e12;for(const B of BLDS.values())if(B.team===t&&B.prog>=1&&(B.type==='heart'||B.type==='store'||B.type==='outpost')){const q=(B.x-x)**2+(B.z-z)**2;if(q<bd){bd=q;best=B}}return best}
 // a good node: near me and near where I drop it off, not taken, not one I failed to reach, close to where I last worked
-function bestNode(u,type,D,r){const tp=NTYPES.indexOf(type);let best=-1,bs=1e18;const ax=u.lastNX??u.x,az=u.lastNZ??u.z;
-  nearNodes(D.x,D.z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;if(u.bad&&u.bad[n]>TIME)return;const dd=(NX[n]-D.x)**2+(NZ[n]-D.z)**2;if(dd>r*r)return;const s=Math.sqrt(dd)*1.2+Math.hypot(NX[n]-ax,NZ[n]-az)*.8+(anyEnemyNear(u.team,NX[n],NZ[n])?60:0);if(s<bs){bs=s;best=n}});return best}
+function bestNode(u,type,D,r){const tp=NTYPES.indexOf(type);let best=-1,bs=1e18;const SP0=jobSpots(u.team,u.job),SP=[];for(let i=0;i<SP0.length;i+=2)if(!(u.work>=0&&SP0[i]===NX[u.work]&&SP0[i+1]===NZ[u.work]))SP.push(SP0[i],SP0[i+1]);const ax=u.lastNX??u.x,az=u.lastNZ??u.z;
+  nearNodes(D.x,D.z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;if(u.bad&&u.bad[n]>TIME)return;const dd=(NX[n]-D.x)**2+(NZ[n]-D.z)**2;if(dd>r*r)return;let s=Math.sqrt(dd)*1.2+Math.hypot(NX[n]-ax,NZ[n]-az)*.8+(anyEnemyNear(u.team,NX[n],NZ[n])?60:0);for(let i=0;i<SP.length;i+=2){const q=(NX[n]-SP[i])**2+(NZ[n]-SP[i+1])**2;if(q<81)s+=(9-Math.sqrt(q))*1.6}if(s<bs){bs=s;best=n}});return best}
 function anyEnemyNear(t,x,z){let f=false;nearUnits(x,z,14,o=>{if(!f&&!o.dead&&hostile(t,o.team)&&o.k!==11&&o.k!==12)f=true});return f}
-function findNode(type,x,z,r,ux,uz){const tp=NTYPES.indexOf(type);let best=-1,bd=r*r;nearNodes(x,z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;const q=(NX[n]-ux)**2+(NZ[n]-uz)**2;if((NX[n]-x)**2+(NZ[n]-z)**2<r*r&&q<bd){bd=q;best=n}});return best}
+function findNode(type,x,z,r,ux,uz){const tp=NTYPES.indexOf(type);let best=-1,bd=1e18;nearNodes(x,z,r,n=>{if(NTP[n]!==tp||NHP[n]<=0||isClaimed(n))return;const q=(NX[n]-ux)**2+(NZ[n]-uz)**2;if((NX[n]-x)**2+(NZ[n]-z)**2<r*r&&q<bd){bd=q;best=n}});return best}
+function farmLoad(id,me){let n=0;for(const o of UNITS.values())if(o.farm===id&&o!==me&&o.job==='farm'&&o.k===1)n++;return n}
+// where the rest of the team is already working, so newcomers spread out instead of piling onto one grove
+const SPOTS=new Map();function jobSpots(t,job){const k=t+job;let e=SPOTS.get(k);if(e&&TIME-e.t<1.5)return e.p;const p=[];for(const o of UNITS.values())if(o.team===t&&o.k===1&&o.job===job&&o.work>=0&&p.length<60)p.push(NX[o.work],NZ[o.work]);SPOTS.set(k,{t:TIME,p});return p}
 const CLAIM=new Map();const isClaimed=n=>{const c=CLAIM.get(n);return c&&UNITS.has(c)&&UNITS.get(c).work===n};
 const carryN=u=>Object.values(u.carry).reduce((a,b)=>a+b,0);
 const GMULT={easy:.75,normal:1,hard:1.3};
@@ -872,7 +890,7 @@ function jobLodge(u){const T=TEAMS[u.team];T.lodges=T.lodges&&TIME-T.lodges.t<DA
   const A=jobAnchor(u)||u;let best=null,bd=1e12;for(const B of BLDS.values())if(B.team===u.team&&B.type==='house'&&B.prog>=1&&(L.cnt[B.id]||0)<8){const q=d2(B,A);if(q<bd){bd=q;best=B}}if(best){L.job[u.job]=best.id;L.cnt[best.id]=(L.cnt[best.id]||0)+1}return best}
 function settlerAI(u,dt){const T=TEAMS[u.team];if(!T)return;const H=heartOf(u.team);
   if(u.fl>0){u.fl-=dt;if(H){goTo(u,H.x+rnd(-4,4),H.z+rnd(-4,4),6.2,dt,4)}return}
-  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;const f=findFoe({x:u.x,z:u.z,team:u.team,k:1},9,false);if(f&&(f.t==='p'||(UNITS.get(f.id)||{}).k!==11)){u.fl=3.5;u.work=-1;return}}
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;const f=findFoe({x:u.x,z:u.z,team:u.team,k:1},9,false);const fo=f&&f.t==='u'&&UNITS.get(f.id);if(f&&(f.t==='p'||(fo&&fo.k!==11))&&!(fo&&fo.k===1&&(u.job==='star'||u.job==='gold'))){u.fl=3.5;u.work=-1;return}}
   if(u.hid){if(!isNight()||!BLDS.has(u.hid)){u.hid=0;u.dirty=1;const B=BLDS.get(u.hidB);if(B){const p=bWorld(B,rnd(-1,1),bFoot(B).d/2+1.2);u.x=p.x;u.z=p.z}}else return}
   if(isNight()&&H){u.carryHome=1}
   if(u.carryHome&&!isNight())u.carryHome=0;
@@ -882,10 +900,11 @@ function settlerAI(u,dt){const T=TEAMS[u.team];if(!T)return;const H=heartOf(u.te
   if(u.carryHome){let best=u.lodge&&BLDS.get(u.lodge);if(!best||best.team!==u.team||TIME-(u.lodgeT||-99)>DAYLEN*.5){best=jobLodge(u)||H;u.lodge=best.id;u.lodgeT=TIME}
     const f=bFoot(best);if(goTo(u,best.x,best.z,UD[1].spd*1.15,dt,Math.max(f.hw,f.hd)+1.6)){if(carryN(u)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}u.hid=best.id;u.hidB=best.id;const L=bFoot(best);const p=bWorld(best,rnd(-L.w/2+.8,L.w/2-.8),rnd(-L.d/2+.8,L.d/2-.8));u.x=p.x;u.z=p.z;u.dirty=1;u.animF=16}return}
   if(JOBNODE[job]){gatherJob(u,dt,T,H);return}
-  if(job==='farm'){let F=u.farm&&BLDS.get(u.farm);if(!F||F.team!==u.team||F.prog<1){F=null;let bd=1e12;for(const B of BLDS.values())if(B.team===u.team&&B.type==='farm'&&B.prog>=1){let n=0;for(const o of UNITS.values())if(o.farm===B.id&&o!==u&&o.job==='farm')n++;if(n<3){const q=d2(B,u);if(q<bd){bd=q;F=B}}}u.farm=F?F.id:0;u.crop=-1}
+  if(job==='farm'){let F=u.farm&&BLDS.get(u.farm);if(!F||F.team!==u.team||F.prog<1){F=null;let bd=1e12;for(const B of BLDS.values())if(B.team===u.team&&B.type==='farm'&&B.prog>=1){const n=farmLoad(B.id,u);if(n<3){const q=n*1e6+d2(B,u);if(q<bd){bd=q;F=B}}}u.farm=F?F.id:0;u.crop=-1}
+    else if((u.fbT=(u.fbT||rnd(10,25))-dt)<=0){u.fbT=20;const mine=farmLoad(F.id,u);for(const B of BLDS.values())if(B.team===u.team&&B.type==='farm'&&B.prog>=1&&B.id!==F.id&&farmLoad(B.id,u)<mine-1){u.farm=B.id;u.crop=-1;F=B;break}}
     if(!F){gatherJob(u,dt,T,H,'bush');return}
     if(!(u.crop>=0&&cropG(F,u.crop)>=1)){u.crop=-1;let bd=1e9;for(let i=0;i<CROPN;i++){if(cropG(F,i)<1)continue;let taken=false;for(const o of UNITS.values())if(o!==u&&o.farm===F.id&&o.crop===i){taken=true;break}if(taken)continue;const p=cropPos(F,i),q=(p.x-u.x)**2+(p.z-u.z)**2;if(q<bd){bd=q;u.crop=i}}}
-    if(u.crop<0){const p=bWorld(F,(u.id%3-1)*2.2,4);if(goTo(u,p.x,p.z,UD[1].spd,dt,1))u.spd=0;return}
+    if(u.crop<0){if((u.tdT=(u.tdT||0)-dt)<=0){u.tdT=rnd(3,6);u.tend=Math.floor(Math.random()*CROPN)}const p=cropPos(F,u.tend|0);if(goTo(u,p.x,p.z,UD[1].spd*.7,dt,1.1)){u.spd=0;u.anim=4}return}
     const p=cropPos(F,u.crop);if(goTo(u,p.x,p.z+.9,UD[1].spd,dt,.6)){u.face=Math.atan2(p.x-u.x,p.z-u.z);u.anim=4;u.wt=(u.wt||0)+dt*workRate(u);if(u.wt>=1.6){u.wt=0;cropOf(F)[u.crop]=TIME;ev({k:'crop',id:F.id,i:u.crop,t:+TIME.toFixed(1)});T.stock.food+=3;u.crop=-1}}return}
   if(job==='hunt'){let d=u.prey&&UNITS.get(u.prey);if(!d||d.dead){d=null;if((u.seek=(u.seek||0)-dt)<=0){u.seek=1.5;let bd=1e12;const cx=H?H.x:u.x,cz=H?H.z:u.z;let taken={};for(const o of UNITS.values())if(o!==u&&o.team===u.team&&o.job==='hunt'&&o.prey)taken[o.prey]=(taken[o.prey]||0)+1;
       for(const o of UNITS.values())if(o.k===11&&!o.dead){const hd=Math.hypot(o.x-cx,o.z-cz);if(hd>420)continue;const q=Math.hypot(o.x-u.x,o.z-u.z)+hd*.35+(taken[o.id]||0)*40+(anyEnemyNear(u.team,o.x,o.z)?200:0);if(q<bd){bd=q;d=o}}u.prey=d?d.id:0;if(!d&&!u.hgrnd){let gb=1e12;for(const g of DEERS){const q=Math.hypot(g.x-cx,g.z-cz)+Math.random()*60;if(q<gb){gb=q;u.hgrnd={x:g.x,z:g.z}}}}}}
@@ -894,15 +913,19 @@ function settlerAI(u,dt){const T=TEAMS[u.team];if(!T)return;const H=heartOf(u.te
       for(const o of BLDS.values())if(o.team===u.team&&(o.prog<1||(o.hp<o.max&&TIME-o.lastHit>6))){if(u.badB&&u.badB[o.id]>TIME)continue;if(o.unpaid&&!costOk(T.stock,o.unpaid))continue;const n=crowd[o.id]||0;if(n>=3)continue;const q=d2(o,u)*(1+n*.6)*(o.prog<1?1:2.5);if(q<bd){bd=q;B=o}}u.bld=B?B.id:0;u.bldT=TIME}}
     if(!B){helpOut(u,dt,T,H,null,true);return}
     if(TIME-(u.bldT||TIME)>30&&!u.bldWork){u.badB=u.badB||{};u.badB[B.id]=TIME+60;u.bld=0;return}const f=bFoot(B),a=(u.id*1.7)%6.28;if(goTo(u,B.x+Math.cos(a)*(f.hw+.8),B.z+Math.sin(a)*(f.hd+.8),UD[1].spd,dt,1.4)||bDist(B,u.x,u.z)<1.6){u.spd=0;u.face=Math.atan2(B.x-u.x,B.z-u.z);u.anim=4;u.bldWork=1;u.bldT=TIME;buildWork(B,dt*workRate(u))}else u.bldWork=0;return}
+  if(job==='idle'&&H&&(T.stock.food<Math.ceil(T.pop*.8)*1.5+10||carryN(u))){u.anim=0;gatherJob(u,dt,T,H,'bush',true);return}
   if(job==='idle'){if(!H){u.spd=0;return}const a=(u.id*2.39)%6.28,r=bFoot(H).hw+3.2+(u.id%3)*1.3;const x=H.x+Math.cos(a)*r,z=H.z+Math.sin(a)*r;if(goTo(u,x,z,UD[1].spd,dt,.8)){u.spd=0;u.anim=0;u.face=lerpA(u.face,Math.atan2(x-H.x,z-H.z),Math.min(1,dt*4))}return}
   helpOut(u,dt,T,H,null)}
 function gatherJob(u,dt,T,H,ov,noHelp){const tp=ov||JOBNODE[u.job];const load=tp==='star'||tp==='gold'?4:7;
+  // gold and starsteel are contested: miners out in the Heartland brawl with other kingdoms' miners over the seams
+  if((tp==='star'||tp==='gold')&&u.k===1){if((u.brT=(u.brT||0)-dt)<=0){u.brT=.6;u.brawl=0;if(!inTerr(u.team,u.x,u.z)){let b=null,bd=81;nearUnits(u.x,u.z,9,o=>{if(o.dead||o.hid||o.in||o.k!==1||!hostile(u.team,o.team))return;const q=d2(o,u);if(q<bd){bd=q;b=o}});u.brawl=b?b.id:0}}
+    const f=u.brawl&&UNITS.get(u.brawl);if(f&&!f.dead){u.anim|=4;attack(u,{t:'u',id:f.id},f,dt);return}}
   if(carryN(u)>=load||(carryN(u)>=3&&u.work<0&&u.seekFail>1)){u.seekFail=0;const D=nearestDrop(u.team,u.x,u.z);if(!D){u.carry={};return}const f=bFoot(D);if(goTo(u,D.x,D.z,UD[u.k].spd,dt,Math.max(f.w,f.d)/2+1.4)){for(const r in u.carry)T.stock[r]+=u.carry[r];u.carry={}}return}
   if(!(u.work>=0&&NHP[u.work]>0&&NTP[u.work]===NTYPES.indexOf(tp))){u.work=-1;if((u.seek=(u.seek||0)-dt)>0){u.spd=0;return}u.seek=1;
-    const D=nearestDrop(u.team,u.x,u.z)||H;if(!D)return;let n=bestNode(u,tp,D,tp==='gold'?260:tp==='iron'?150:110);if(n<0)n=findNode(tp,u.x,u.z,170,u.x,u.z);if(n<0)u.seekFail=(u.seekFail||0)+1;if(n<0&&tp==='gold')n=findNode(tp,0,0,140,u.x,u.z);if(n<0&&tp==='star')n=findNode(tp,0,0,90,u.x,u.z);if(n<0&&H)n=findNode(tp,H.x,H.z,320,u.x,u.z);if(n<0){if(noHelp){u.spd=0;return}helpOut(u,dt,T,H,tp);return}u.work=n;u.workT0=TIME;u.worked=0;CLAIM.set(n,u.id)}
-  if(TIME-(u.workT0||TIME)>25&&!u.worked){u.bad=u.bad||{};u.bad[u.work]=TIME+90;u.work=-1;return}
+    const D=nearestDrop(u.team,u.x,u.z)||H;if(!D)return;let n=bestNode(u,tp,D,tp==='gold'?260:tp==='iron'?150:110);if(n<0)n=findNode(tp,u.x,u.z,170,u.x,u.z);if(n<0)u.seekFail=(u.seekFail||0)+1;if(n<0&&tp==='gold')n=findNode(tp,0,0,140,u.x,u.z);if(n<0&&tp==='star')n=findNode(tp,0,0,90,u.x,u.z);if(n<0&&H)n=findNode(tp,H.x,H.z,320,u.x,u.z);if(n<0){if(noHelp){u.spd=0;return}helpOut(u,dt,T,H,tp);return}u.work=n;u.workT0=TIME;u.worked=0;u.workDue=TIME+25+Math.hypot(NX[n]-u.x,NZ[n]-u.z)/UD[u.k].spd*1.8;CLAIM.set(n,u.id)}
+  if(TIME>(u.workDue||TIME+25)&&!u.worked){u.bad=u.bad||{};u.bad[u.work]=TIME+90;u.work=-1;return}
   const n=u.work;if(goTo(u,NX[n],NZ[n],UD[u.k].spd,dt,1.3+NSOL[tp]*NS[n])){u.face=Math.atan2(NX[n]-u.x,NZ[n]-u.z);u.anim=4;u.wt=(u.wt||0)+dt*workRate(u)*(u.k===0?1.4:1);u.worked=1;if(u.wt>=1.35*(NT[tp].slow||1)){u.wt=0;NHP[n]--;u.lastNX=NX[n];u.lastNZ=NZ[n];const r=NT[tp].res;u.carry[r]=(u.carry[r]||0)+1;ev({k:'n',i:n,h:NHP[n]});if(NHP[n]<=0)u.work=-1}}}
-function buildWork(B,amt){if(B.unpaid){const T=TEAMS[B.team];if(!T||!costOk(T.stock,B.unpaid))return false;for(const k in B.unpaid)T.stock[k]-=B.unpaid[k];B.unpaid=null}if(B.prog<1){const was=B.prog;B.prog=Math.min(1,B.prog+amt/(BW[B.type]||20));B.hp=Math.min(B.max,B.hp+B.max*(B.prog-was));B.dirty=1;if(B.prog>=1){B.hp=Math.max(B.hp,B.max*.95);if(B.type==='farm')cropOf(B).fill(TIME-CROPT*.5);ev({k:'done',id:B.id,t:B.team})}}else if(B.hp<B.max){B.hp=Math.min(B.max,B.hp+amt*14);B.dirty=1}}
+function buildWork(B,amt){if(B.unpaid){const T=TEAMS[B.team];if(!T||!costOk(T.stock,B.unpaid))return false;for(const k in B.unpaid)T.stock[k]-=B.unpaid[k];B.unpaid=null}if(B.prog<1){const was=B.prog;B.prog=Math.min(1,B.prog+amt/(BW[B.type]||20));B.hp=Math.min(B.max,B.hp+B.max*(B.prog-was));B.dirty=1;if(B.prog>=1){B.hp=Math.max(B.hp,B.max*.95);if(B.type==='farm')cropOf(B).fill(TIME-CROPT*.5);ev({k:'done',id:B.id,t:B.team})}}else if(B.hp<B.max){if(B.burn>0){B.burn=Math.max(0,B.burn-amt*1.5);return}if(TIME-(B.lastHit||-99)<(B.type==='heart'?15:6))return;B.hp=Math.min(B.max,B.hp+amt*(B.type==='heart'?2.5:14));B.dirty=1}}
 function helpOut(u,dt,T,H,skip,noBuild){if(!noBuild){let B=u.hb&&BLDS.get(u.hb);if(!B||B.prog>=1||B.team!==u.team||(B.unpaid&&!costOk(T.stock,B.unpaid))){B=null;let bd=1e12;for(const o of BLDS.values())if(o.team===u.team&&o.prog<1&&!(o.unpaid&&!costOk(T.stock,o.unpaid))){const q=d2(o,u);if(q<bd){bd=q;B=o}}u.hb=B?B.id:0}
     if(B){const f=bFoot(B),a=(u.id*1.7)%6.28;if(goTo(u,B.x+Math.cos(a)*(f.hw+.8),B.z+Math.sin(a)*(f.hd+.8),UD[1].spd,dt,1.4)||bDist(B,u.x,u.z)<1.6){u.spd=0;u.face=Math.atan2(B.x-u.x,B.z-u.z);u.anim=4;buildWork(B,dt*workRate(u))}return}}
   if(!u.helpTp||TIME>(u.helpT||0)){const opts=['wood','stone','food'].filter(r=>JOBNODE[r]!==skip);opts.sort((a,b)=>T.stock[a]-T.stock[b]);u.helpTp=JOBNODE[opts[0]];u.helpT=TIME+40}gatherJob(u,dt,T,H,u.helpTp,true)}
@@ -940,7 +963,9 @@ function fighterAI(u,dt){const D=UD[u.k],H=heartOf(u.team);let mode=u.mode||'def
   const stc=u.stance||'def';if(stc==='agg'){aggro*=1.5;leash*=1.6}else if(stc==='hold'){aggro=D.ranged?0:3;leash=Math.min(leash,8)}
   const ref=home&&H?H:{x:ax,z:az};
   // target: the nearest enemy, or anything threatening home
-  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.45;let f=findFoe(u,aggro,mode==='march'||mode==='hold'||u.blockB);
+  const sOrd=mode==='march'&&G&&G.tb&&BLDS.get(G.tb)&&hostile(u.team,BLDS.get(G.tb).team);
+  if(sOrd&&u.tgt&&u.tgt.t==='b'&&u.tgt.id!==G.tb&&u.tgt.id!==u.blockB)u.tgt=null;
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.45;let f=sOrd?(findFoe(u,D.ranged?14:6,false)||(TIME-(u.lastHit||-99)<3&&u.lastBy&&(u.lastBy.t==='u'||u.lastBy.t==='p')&&tgtObj(u.lastBy)?u.lastBy:null)):findFoe(u,aggro,mode==='march'||mode==='hold'||u.blockB);
     if(f){const o=tgtObj(f);if(!(o&&Math.hypot(o.x-ref.x,o.z-ref.z)<leash+aggro))f=null}
     if(!f&&home&&H)f=teamThreat(u,u,leash+aggro);
     if(f)u.tgt=f;else if(u.tgt){const o=tgtObj(u.tgt);if(!o||Math.hypot(o.x-ref.x,o.z-ref.z)>leash+aggro)u.tgt=null}
@@ -995,7 +1020,7 @@ function stallSpot(S,i){const row=S.lvl&&i>=3?1:0,c=i%3;return bWorld(S,-2.8+c*2
 function stallHorse(u,dt){let S=u.stall&&BLDS.get(u.stall.s);if(S&&(S.team!==u.team||S.prog<1)){S=null;u.stall=null;u.inStall=0}
   if(!S){if((u.stT2=(u.stT2||0)-dt)>0)return false;u.stT2=2;let best=null,bd=1e12;for(const B of BLDS.values()){if(B.team!==u.team||B.type!=='stable'||B.prog<1)continue;const used=new Set();for(const o of UNITS.values())if(o!==u&&o.stall&&o.stall.s===B.id)used.add(o.stall.i);
       for(let i=0;i<STALLS[B.lvl|0];i++)if(!used.has(i)){const q=d2(B,u);if(q<bd){bd=q;best={s:B.id,i}}break}}if(!best)return false;u.stall=best;S=BLDS.get(best.s)}
-  const p=stallSpot(S,u.stall.i);if(u.inStall){u.x=p.x;u.z=p.z;u.face=bFoot(S).a;u.spd=0;return true}
+  const p=stallSpot(S,u.stall.i);if(u.inStall){u.x=p.x;u.z=p.z;u.face=bFoot(S).a;u.spd=0;if(u.hp<u.max){u.hp=Math.min(u.max,u.hp+6*dt);u.dirty=1}return true}
   const door=bWorld(S,(u.stall.i%3-1)*2.8,bFoot(S).d/2+1.6);if(goTo(u,door.x,door.z,4,dt,1.2)){u.inStall=1;u.x=p.x;u.z=p.z;u.dirty=1}return true}
 function lordAI(u,dt){const H=heartOf(u.team),T=TEAMS[u.team];if(!H){wander(u,dt);return}u.mode='defend';u.anim=0;
   if((u.scan2=(u.scan2||0)-dt)<=0){u.scan2=.6;u.foe=!!findFoe(u,16,false)}
@@ -1016,18 +1041,23 @@ function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=3;PATHMS=0;rebuildUH();
     if((T.thT=(T.thT||0)-dt)<=0){T.thT=.7;const R=terrR(H)+14,th=[];nearUnits(H.x,H.z,R,o=>{if(o.dead||o.hid||o.k===11||o.k===12||!hostile(T.id,o.team))return;if(Math.hypot(o.x-H.x,o.z-H.z)<R)th.push({t:'u',id:o.id})});for(const p of PLAYERS.values())if(!p.dead&&!p.spec&&hostile(T.id,p.team)&&Math.hypot(p.x-H.x,p.z-H.z)<R)th.push({t:'p',p:p.peer});T.threats=th}
     const S=TST[T.id],pop=S.pop,arm=S.arm,horses=S.horses,jc=S.jc;
     T.pop=pop;T.army=arm;T.horses=horses;T.jc=jc;let cap=HEART_LV[H.lvl].cap+S.houses;T.steel=!!S.steel;T.drill=!!S.drill;T.stalls=S.stalls|0;T.gstable=!!S.gstable;T.cap=Math.min(POPMAX,cap);T.scap=SCAP_BASE[H.lvl]+(S.stores|0);let full=0;for(const r of CAPRES)if(T.stock[r]>T.scap){T.stock[r]=T.scap;full=r}if(full&&TIME-(T.fullT||-99)>60){T.fullT=TIME;ev({k:'msg',t:T.id,s:`Your stores are full of ${full}. Build a Storehouse or spend it — extra is wasted.`,c:'bad'})}
-    T.growT+=dt*((T.feastT||0)>TIME?2:1);if(T.growT>[16,11,8][H.lvl]-(SHRINE.owner===T.id?3:0)&&pop<T.cap&&T.stock.food>=6){T.growT=0;T.stock.food-=6;const houses=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);const at=houses.length?pick(houses):H;const u=mkU(1,T.id,at.x+rnd(-3,3),at.z+rnd(-3,3)+3);u.job=autoJob(T);ev({k:'msg',t:T.id,s:u.job==='idle'?'A new settler is waiting at your banner for a job. Give them one in Town (T).':'A settler has joined your kingdom ('+(JOBN[u.job]||u.job).toLowerCase()+').',c:'good',q:1})}
-    T.eatT+=dt;if(T.eatT>45){T.eatT=0;const need=Math.ceil(pop*.8);if(T.stock.food>=need)T.stock.food-=need;else{T.stock.food=0;T.starve=(T.starve||0)+1;if(T.starve>=2&&pop>0){const v=[...UNITS.values()].filter(u=>u.team===T.id&&u.k===1);if(v.length){killUnit(pick(v),null,null);ev({k:'msg',t:T.id,s:'Your people are starving. A settler has died.',c:'bad'})}}else ev({k:'msg',t:T.id,s:'Food has run out! Your people will starve.',c:'bad'})}if(T.stock.food>0)T.starve=0}
+    T.growT+=dt*((T.feastT||0)>TIME?2:1);if(T.growT>[16,11,8][H.lvl]-(SHRINE.owner===T.id?3:0)&&pop<T.cap&&T.stock.food>=6+Math.ceil((pop+1)*.8)){T.growT=0;T.stock.food-=6;const houses=[...BLDS.values()].filter(B=>B.team===T.id&&B.type==='house'&&B.prog>=1);const at=houses.length?pick(houses):H;const u=mkU(1,T.id,at.x+rnd(-3,3),at.z+rnd(-3,3)+3);u.job=autoJob(T);ev({k:'msg',t:T.id,s:u.job==='idle'?'A new settler is waiting at your banner for a job. Give them one in Town (T).':'A settler has joined your kingdom ('+(JOBN[u.job]||u.job).toLowerCase()+').',c:'good',q:1})}
+    T.eatT+=dt;if(T.eatT>25&&!T.hungryW&&T.stock.food<Math.ceil(pop*.8)){T.hungryW=1;ev({k:'msg',t:T.id,s:`Not enough food for the next meal (${Math.ceil(pop*.8)} needed in ${Math.ceil(45-T.eatT)}s)! Put settlers on Farmers or Foragers in Town (T).`,c:'bad',big:1})}
+    if(T.eatT>45){T.eatT=0;T.hungryW=0;const need=Math.ceil(pop*.8);if(T.stock.food>=need)T.stock.food-=need;else{T.stock.food=0;T.starve=(T.starve||0)+1;if(T.starve>=2&&pop>0){const v=[...UNITS.values()].filter(u=>u.team===T.id&&u.k===1);if(v.length){killUnit(pick(v),null,null);ev({k:'msg',t:T.id,s:'A settler has starved to death!',sub:'Your people eat every 45 seconds. Idle settlers now forage by themselves, but you need Farmers and Foragers.',c:'bad',big:1})}}else ev({k:'msg',t:T.id,s:'Food has run out! Your people will starve.',c:'bad'})}if(T.stock.food>0)T.starve=0}
     if(T.breedT>0){T.breedT-=dt*(T.gstable?2:1);if(T.breedT<=0){const S=[...BLDS.values()].find(B=>B.team===T.id&&B.type==='stable'&&B.prog>=1);if(S){mkU(12,T.id,S.x+rnd(-3,3),S.z+4);ev({k:'msg',t:T.id,s:'A foal is born in your stable.',c:'good'})}}}
     if(T.bot&&TIME>(T.lordT||0)&&(T.lordChk=(T.lordChk||0)-dt)<=0&&!(T.lordChk=3,UNITS_lord(T))){mkU(0,T.id,H.x+2,H.z+4,{owner:'bot'+T.id})}}
   // buildings
   for(const B of BLDS.values()){if(OVER)break;
-    if(B.burn>0){B.burn-=dt;dmgBld(B,dt*(B.type==='palisade'||B.type==='house'||B.type==='farm'||B.type==='stable'?9:5),B.burnBy);if(!BLDS.has(B.id))continue}
+    if(B.burn>0){B.burn-=dt;const wood=isWooden(B);dmgBld(B,dt*(B.type==='heart'?B.max*(B.lvl?.006:.02)+4:wood?B.max*.03+10:B.max*.012+6),B.burnBy);if(!BLDS.has(B.id))continue;
+      if((B.spT=(B.spT||0)-dt)<=0){B.spT=1;nearBlds(B.x,B.z,12,o=>{if(o===B||o.team!==B.team||o.burn>0||o.prog<1||!isWooden(o)||o.type==='torch')return;if(bDist(o,B.x,B.z)<bFoot(B).hw+3.5&&Math.random()<.09){o.burn=18;o.burnBy=B.burnBy;o.dirty=1;ev({k:'msg',t:o.team,s:`The fire has spread to your ${bName(o)}!`,c:'bad',x:o.x,z:o.z})}});
+        for(const o of UNITS.values())if((o.in===B.id||o.hid===B.id)&&!o.dead){dmgUnit(o,4,B.burnBy,null);if(!o.dead&&o.k===1){o.in=0;o.hid=0;const p=bWorld(B,0,bFoot(B).d/2+1.5);o.x=p.x;o.z=p.z;o.fl=3;o.dirty=1}}
+        for(const p of PLAYERS.values())if(p.in===B.id&&!p.dead)dmgPlayer(p.peer,4,B.burnBy)}}
     if(B.prog>=1&&(B.type==='tower'||(B.type==='heart'&&B.lvl>=1))){B.cd=(B.cd||0)-dt;if(B.cd<=0){const TL0=B.type==='tower'?TOWERLV[B.lvl|0]:TOWERLV[B.lvl>=2?1:0],sb=techOf(B.team).ssbolts,TL={n:TL0.n+(B.type==='heart'&&B.lvl>=2?1:0),r:TL0.r*(sb?1.2:1),d:TL0.d*(sb?1.4:1)};B.cd=B.type==='tower'?1.4:B.lvl>=2?1.1:1.6;const shot=new Set();
       for(let n=0;n<TL.n;n++){let best=null,bd=TL.r*TL.r;nearUnits(B.x,B.z,TL.r,o=>{if(o.dead||o.in||o.hid||shot.has(o)||!hostile(B.team,o.team)||o.k===11||(o.k===12&&o.team===9))return;const q=d2(o,B);if(q<bd){bd=q;best=o}});
         if(!best)for(const p of PLAYERS.values()){if(p.dead||p.spec||p.in||shot.has(p)||!hostile(B.team,p.team))continue;const q=d2(p,B);if(q<bd){bd=q;best=p}}
         if(!best)break;shot.add(best);const L=leadPt(best,B.x,B.z);fireArrow(B.x,B.z,L.x,L.z,B.team,TL.d*(TEAMS[B.team]&&TEAMS[B.team].steel?1.15:1),{t:'b',id:B.id},TL.r+8)}}}
     if(B.prog>=1)shooters(B,dt);if(!BLDS.has(B.id))continue;
+    if(B.type==='stable'&&B.prog>=1&&(B.tend=(B.tend||0)-dt)<=0){B.tend=1;const r=bFoot(B).hw+8,amt=B.lvl?9:6;nearUnits(B.x,B.z,r,o=>{if(o.team===B.team&&(o.k===12||isCav(o.k))&&!o.dead&&o.hp<o.max){o.hp=Math.min(o.max,o.hp+amt);o.dirty=1}});for(const p of PLAYERS.values())if(p.team===B.team&&p.mount&&!p.dead&&(p.hh??100)<100&&Math.hypot(p.x-B.x,p.z-B.z)<r)ev({k:'healh',p:p.peer,d:amt*1.5,s:'The stable hands tend your horse.'})}
     if(B.type==='spikes'&&B.prog>=1){B.sp=(B.sp||0)-dt;if(B.sp<=0){B.sp=.5;const hurt=(B.lvl?2:1);nearUnits(B.x,B.z,4,o=>{if(o.dead||o.in||o.hid||!hostile(B.team,o.team)||o.k===11)return;if(bContains(B,o.x,o.z,isCav(o.k)||o.k===12||o.k===10?1:.7)){dmgUnit(o,(isCav(o.k)||o.k===12?9:3.5)*hurt,B.team,{t:'b',id:B.id});B.hp-=1;B.dirty=1}});
       for(const p of PLAYERS.values()){if(p.dead||p.spec||p.in||!hostile(B.team,p.team))continue;if(bContains(B,p.x,p.z,.7))dmgPlayer(p.peer,(p.mount?8:3)*hurt,B.team)}if(B.hp<=0){destroyBld(B,null);continue}}}}
   // units
@@ -1036,9 +1066,9 @@ function hostStep(dt){if(OVER)return;TIME+=dt;pathBudget=3;PATHMS=0;rebuildUH();
   for(const u of [...UNITS.values()]){if(u.dead)continue;u.cd-=dt;u.atkT=Math.max(0,u.atkT-dt);u.hitT=Math.max(0,u.hitT-dt);const ox=u.x,oz=u.z;if(u.swing&&(u.swing.t-=dt)<=0){resolveSwing(u);if(u.dead)continue}
     if(u.bunk){u.spd=0;continue}
     if(u.kbT>TIME){moveEnt(u,u.kbx*dt,u.kbz*dt,.5,u.team);u.dirty=1}
-    if(u.stunT>TIME){u.spd=0;u.swing=null}else if(u.k===19)healerAI(u,dt);else if((u.k===1||(u.k>=2&&u.k<=5)||u.k===18)&&u.team<8&&seekHeal(u,dt)){}else if(u.k===1){const Tm=TEAMS[u.team];if(Tm&&(Tm.bellT||0)>TIME&&militiaAI(u,dt)){}else settlerAI(u,dt)}else if(u.k===0)lordAI(u,dt);else if(u.k>=2&&u.k<=6||u.k===14||u.k===18)fighterAI(u,dt);else if(isSiege(u.k))siegeAI(u,dt);else if(u.k>=7&&u.k<=10||u.k===17)monsterAI(u,dt);else if(u.k===13)scoutAI(u,dt);else animalAI(u,dt);
+    if(u.stunT>TIME){u.spd=0;u.swing=null}else if(u.k===19)healerAI(u,dt);else if((u.k===1||(u.k>=2&&u.k<=6)||u.k===14||u.k===18)&&u.team<8&&(u.hp<u.max*.6||u.hgo||u.healB)&&seekHeal(u,dt)){}else if(u.k===1){const Tm=TEAMS[u.team];if(Tm&&(Tm.bellT||0)>TIME&&militiaAI(u,dt)){}else settlerAI(u,dt)}else if(u.k===0)lordAI(u,dt);else if(u.k>=2&&u.k<=6||u.k===14||u.k===18)fighterAI(u,dt);else if(isSiege(u.k))siegeAI(u,dt);else if(u.k>=7&&u.k<=10||u.k===17)monsterAI(u,dt);else if(u.k===13)scoutAI(u,dt);else animalAI(u,dt);
     if(u.dead)continue;
-    if(u.in){const B=BLDS.get(u.in);if(!B){u.in=0;u.dirty=1}else{clampIn(B,u,.5);if(!u.tgt&&(u.scan||0)>.3&&!occupied(B,u.team)){const p=bWorld(B,0,bFoot(B).d/2+1.3);u.in=0;u.x=p.x;u.z=p.z;u.dirty=1}}}
+    if(u.in){const B=BLDS.get(u.in);if(!B){u.in=0;u.dirty=1}else{clampIn(B,u,.5);if(hostile(u.team,B.team)||(!u.tgt&&(u.scan||0)>.3&&!occupied(B,u.team)&&!u.healB)){const p=bWorld(B,0,bFoot(B).d/2+1.3);u.in=0;u.x=p.x;u.z=p.z;u.dirty=1}}}
     // gentle separation
     if(!u.hid&&!u.inStall&&(u.k!==12||u.team===9))nearUnits(u.x,u.z,1.6,o=>{if(o===u||o.dead||(o.in||0)!==(u.in||0)||o.hid)return;const dx=u.x-o.x,dz=u.z-o.z,q=dx*dx+dz*dz,m=u.k===6||u.k===12||u.k===10?1.5:.95;if(q<m*m&&q>1e-4){const d=Math.sqrt(q),p=(m-d)*.35;u.x+=dx/d*p;u.z+=dz/d*p}});
     if(isBlocked(u.x,u.z)&&!u.inStall){u.x=ox;u.z=oz}
@@ -1082,7 +1112,7 @@ function handleAct(peer,a){
     for(const k in c)T.stock[k]-=c[k];const B=makeBld('bunker',t,spot.x,spot.z,0,1);T.bunker=B.id;M2.done=1;ev({k:'msg',t,s:'The hooded mason has dug you a secret bunker. If your hall falls, you and a few of your people will hide there.',sub:'Only your kingdom can see its hatch.',c:'gold'});break}
   case 'tunnel':{if(!T.hidden&&!T.bunker)return;const P=PLAYERS.get(peer);if(!P)return;for(let k=0;k<60;k++){const a2=rnd(0,6.28),rr=rnd(160,260),x=P.x+Math.cos(a2)*rr,z=P.z+Math.sin(a2)*rr;if(Math.abs(x)>WS-20||Math.abs(z)>WS-20||isBlocked(x,z))continue;let near=false;for(const o of TEAMS)if(o.heart&&o.id!==t){const h=BLDS.get(o.heart);if(h&&Math.hypot(h.x-x,h.z-z)<terrR(h)+40)near=true}if(near)continue;ev({k:'tp',p:peer,x:r1(x),z:r1(z)});break}break}
   case 'b':{const Rp=a.rep&&BLDS.get(a.rep);const rep=Rp&&Rp.team===t&&a.type==='gate'&&(Rp.type==='palisade'||Rp.type==='wall')?Rp:null;const r=canPlace(t,a.type,a.x,a.z,a.rot,rep?rep.id:undefined);if(!r.ok){say(r.why,'bad');return}const c=BT[a.type].cost;if(!costOk(T.stock,c)){say('Not enough materials: '+costTxt(c),'bad');return}for(const k in c)T.stock[k]-=c[k];
-    if(rep){for(const k in BT[rep.type].cost)T.stock[k]+=Math.floor(BT[rep.type].cost[k]*.5);ev({k:'bx',id:rep.id,f:1});remBld(rep.id)}makeBld(a.type,t,a.x,a.z,a.rot,0);break}
+    if(rep){for(const k in BT[rep.type].cost)T.stock[k]+=Math.floor(BT[rep.type].cost[k]*.5);ev({k:'bx',id:rep.id,f:1});remBld(rep.id)}const NB=makeBld(a.type,t,a.x,a.z,a.rot,0);if(rep&&rep.ring){NB.ring=1;NB.x=rep.x;NB.z=rep.z}break}
   case 'ring':{const H=heartOf(t);if(!H){say('Raise your banner first.','bad');return}
     if(a.op==='build'){const type=T.ring?T.ring.type:'palisade';if((BT[type].tier||0)>tierOf(t)){say('Walls unlock at '+TIERN[BT[type].tier]+'.','bad');return}const{n}=ringCost(t,type);if(!n){say('Your wall is already complete.');return}const r=buildRing(t,type,T);ev({k:'msg',t,s:'The wall is marked out: '+r.placed+' sections. Each one is paid for as your builders start it'+(r.blocked?' ('+r.blocked+' spots were blocked by buildings or rock and left open)':'')+'.',c:'good'});break}
     if(a.op==='stone'){if(tierOf(t)<2||!H.lvl){say('Stone walls need a Town Hall.','bad');return}const L=ringSegs(t).filter(B=>B.type==='palisade');if(!L.length){say('There\'s no wooden wall to upgrade.');return}
@@ -1105,8 +1135,8 @@ function handleAct(peer,a){
   case 'call':{const P=PLAYERS.get(peer);if(!P)return;let h=null,bd=260*260;for(const u of UNITS.values())if(u.k===12&&u.team===t&&!u.led){const q=d2(u,P);if(q<bd){bd=q;h=u}}if(!h){say('None of your horses can hear you. Tame one or buy one at a Stable.','bad');return}
     if(h.inStall){const S=h.stall&&BLDS.get(h.stall.s);if(S){const d=bWorld(S,0,bFoot(S).d/2+1.6);h.x=d.x;h.z=d.z}}h.inStall=0;h.stall=null;h.led=peer;h.dirty=1;say('You whistle. A horse trots over to you.','good');break}
   case 'saddle':{const P=PLAYERS.get(peer);if(!P)return;let h=null,bd=1e12;for(const u of UNITS.values())if(u.k===12&&u.team===t){const q=d2(u,P)-(u.inStall?1e6:0);if(q<bd){bd=q;h=u}}if(!h){say('Your kingdom has no horses. Tame a wild one or buy one here.','bad');return}ev({k:'mount',p:peer,b:h.bard,c:h.coat|0,h:Math.round(h.hp),m:h.max,out:1});UNITS.delete(h.id);h.dead=1;ev({k:'rm',id:h.id});break}
-  case 'hitb':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team))dmgBld(B,Math.min(a.d,32)*.5,t);break}
-  case 'torch':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team)&&T.stock.wood>=2){T.stock.wood-=2;B.burn=Math.max(B.burn,16);B.burnBy=t;B.dirty=1;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is on fire!`,c:'bad',x:B.x,z:B.z})}else if(T.stock.wood<2)say('A torch needs 2 wood in your stores.','bad');break}
+  case 'hitb':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team)){dmgBld(B,Math.min(a.d,32)*.85,t);if(BLDS.has(B.id)&&B.hp<B.max*.45)evictFrom(B)}break}
+  case 'torch':{const B=BLDS.get(a.id);if(B&&hostile(t,B.team)&&T.stock.wood>=2){T.stock.wood-=2;B.burn=Math.min(45,Math.max(B.burn,0)+30);B.burnBy=t;B.dirty=1;ev({k:'msg',t:B.team,s:`Your ${bName(B)} is on fire!`,c:'bad',x:B.x,z:B.z})}else if(T.stock.wood<2)say('A torch needs 2 wood in your stores.','bad');break}
   case 'catch':{const u=UNITS.get(a.id);if(!u||u.k!==12||u.team!==9)return;if(T.stock.food<5){say('You need 5 food in your stores to tame a horse.','bad');return}T.stock.food-=5;u.team=t;u.led=peer;u.dirty=1;u.hx=null;say('Tamed! The horse follows you. Ride it with R or lead it home.','good');break}
   case 'lead':{const u=UNITS.get(a.id);if(u&&u.k===12&&u.team===t){u.led=u.led===peer?null:peer;if(u.led&&u.inStall){const S=u.stall&&BLDS.get(u.stall.s);if(S){const d=bWorld(S,0,bFoot(S).d/2+1.6);u.x=d.x;u.z=d.z}}u.inStall=0;u.stall=null;u.hx=u.x;u.hz=u.z}break}
   case 'ride':{const u=UNITS.get(a.id);if(!u||u.k!==12||(u.team!==t))return;ev({k:'mount',p:peer,b:u.bard,c:u.coat|0,h:Math.round(u.hp),m:u.max});UNITS.delete(u.id);u.dead=1;ev({k:'rm',id:u.id});break}
@@ -1119,6 +1149,7 @@ function handleAct(peer,a){
   case 'shoot':{ev({k:'arw',a:a.a,p:peer});break}
   case 'scout':{sendScout(t,peer,a);break}
   case 'rec':{recruit(t,peer,a.id,a.role,a.arm,say);break}
+  case 'treath':{const S=[...BLDS.values()].filter(B=>B.team===t&&B.type==='stable'&&B.prog>=1);if(!S.length){say('You need a finished Stable.','bad');return}let miss=0;const L=[...UNITS.values()].filter(o=>o.team===t&&(o.k===12||isCav(o.k))&&o.hp<o.max);for(const o of L)miss+=o.max-o.hp;const P=PLAYERS.get(peer),ph=P&&P.mount?Math.max(0,100-(P.hh??100))*1.6:0;miss+=ph;if(miss<1){say('All your horses are well.');return}const c={food:Math.ceil(miss/8)};if(!costOk(T.stock,c)){say('Treating them needs '+costTxt(c)+'.','bad');return}T.stock.food-=c.food;for(const o of L){o.hp=o.max;o.dirty=1}if(ph)ev({k:'healh',p:peer,d:9999,s:'Your horse is fed, watered and patched up.'});say(`${L.length+(ph?1:0)} horse${L.length+(ph?1:0)>1?'s':''} treated for ${c.food} food.`,'good');break}
   case 'hall':{hallAct(t,peer,a,say);break}
   case 'job':{setJob(t,a.from,a.to);break}
   case 'auto':{T.auto=!!a.on;break}
@@ -1127,9 +1158,9 @@ function handleAct(peer,a){
   case 'flag':{T.flags=T.flags||[];const i=clamp(a.i|0,0,3);if(a.rm)T.flags[i]=null;else if(inTerr(t,a.x,a.z)||Math.hypot(a.x,a.z)<WS){T.flags[i]={x:r1(a.x),z:r1(a.z)}}break}
   case 'dis2':{const u=UNITS.get(a.id);if(u&&u.team===t&&(u.k>=2&&u.k<=6||u.k===13||u.k===14)){if(isCav(u.k)||u.mounted)mkU(12,t,u.x+1,u.z,{bard:u.bard});u.mounted=0;u.k=1;u.job='idle';u.owner=null;u.arm=0;u.max=UD[1].hp;u.hp=Math.min(u.hp,u.max);u.mode=null;u.tgt=null;u.dirty=1}break}
   case 'dip':{diplo(t,a.to,a.d,peer);break}
-  case 'mv':{const B=BLDS.get(a.id);if(!B||B.team!==t)return;if(TIME-B.lastHit<8||B.burn>0){say('It\'s under attack — you can\'t move it now.','bad');return}for(const p of PLAYERS.values())if(p.in===B.id){say('Someone is inside it.','bad');return}
-    const r=canPlace(t,B.type,a.x,a.z,a.rot|0,B.id);if(!r.ok){say(r.why,'bad');return}if(B.type==='heart'&&Math.hypot(a.x-B.x,a.z-B.z)>terrR(B)){say('Your banner can only move within your own land.','bad');return}
-    reBld(B);B.x=a.x;B.z=a.z;B.rot=a.rot|0;bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);if(NAV_ON)navBld(B,true);const f=bFoot(B);nearNodes(B.x,B.z,Math.max(f.hw,f.hd)+1.5,n=>{if(NHP[n]>0&&bContains(B,NX[n],NZ[n],.8))ev({k:'n',i:n,h:0})});
+  case 'mv':{const B=BLDS.get(a.id);if(B&&B.type==='heart'){say('Your hall stays where it was founded.','bad');return}if(!B||B.team!==t)return;if(TIME-B.lastHit<8||B.burn>0){say('It\'s under attack — you can\'t move it now.','bad');return}for(const p of PLAYERS.values())if(p.in===B.id){say('Someone is inside it.','bad');return}
+    const r=canPlace(t,B.type,a.x,a.z,+a.rot||0,B.id);if(!r.ok){say(r.why,'bad');return}if(B.type==='heart'&&Math.hypot(a.x-B.x,a.z-B.z)>terrR(B)){say('Your banner can only move within your own land.','bad');return}
+    reBld(B);B.x=a.x;B.z=a.z;B.rot=+a.rot||0;B.ring=0;bCells(B,i=>{BOCC[i]=B.id});bgIdx(B,true);if(NAV_ON)navBld(B,true);const f=bFoot(B);nearNodes(B.x,B.z,Math.max(f.hw,f.hd)+1.5,n=>{if(NHP[n]>0&&bContains(B,NX[n],NZ[n],.8))ev({k:'n',i:n,h:0})});
     for(const u of UNITS.values())if(u.hid===B.id||u.in===B.id)clampIn(B,u,.6);B.crop=null;B.dirty=1;if(typeof bldMesh==='function')bldMesh(B);say(`${bName(B)} moved.`,'good');break}
   case 'bup':{const B=BLDS.get(a.id);if(!B||B.team!==t||B.type==='heart')return;const L=UPG[B.type]&&UPG[B.type][B.lvl|0];if(!L){say('It can\'t be improved any further.','bad');return}if(B.prog<1){say('Finish building it first.','bad');return}
     const H=heartOf(t);if(L.need&&(!H||H.lvl<L.need)){say(L.need===2?'Needs a Keep.':'Needs a Town Hall.','bad');return}if(!costOk(T.stock,L.cost)){say('Not enough: '+costTxt(L.cost),'bad');return}for(const k in L.cost)T.stock[k]-=L.cost[k];
@@ -1233,33 +1264,36 @@ function village(dt){if((villT-=dt)>0)return;villT=20;for(const T of TEAMS){if(!
     for(const I of inf){let has=false;for(const u of UNITS.values())if(u.k===19&&u.home===I.id){has=true;break}if(!has){const p=bWorld(I,0,bFoot(I).d/2+1.2);mkU(19,T.id,p.x,p.z,{home:I.id})}}}}
 // wounded people walk into an Infirmary
 function seekHeal(u,dt){if(u.in&&u.healB){const B=BLDS.get(u.healB);if(!B){u.in=0;u.healB=0;return false}u.hp=Math.min(u.max,u.hp+7*dt);u.spd=0;u.dirty=1;if(u.hp>=u.max){const p=bWorld(B,rnd(-1,1),bFoot(B).d/2+1.2);u.x=p.x;u.z=p.z;u.in=0;u.healB=0}return true}
-  if(u.hp>u.max*.6||TIME-(u.lastHit||-99)<6||u.tgt)return false;if(u.k!==1&&!isSoldier(u.k)&&u.k!==2)return false;if(isSiege(u.k)||u.k===6||u.k===14)return false;const G=grpOf(u);if(G&&(G.mode==='march'||G.mode==='follow'))return false;
+  if(u.hp>u.max*.6||TIME-(u.lastHit||-99)<6||u.tgt)return false;if(u.k!==1&&!isSoldier(u.k)&&u.k!==2)return false;if(isSiege(u.k))return false;if(u.k===6||u.k===14){const G=grpOf(u);if(G&&(G.mode==='march'||G.mode==='follow'))return false;if((u.hsT=(u.hsT||0)-dt)<=0){u.hsT=2;let best=null,bd=150*150;for(const B of BLDS.values())if(B.type==='stable'&&B.team===u.team&&B.prog>=1){const q=d2(B,u);if(q<bd){bd=q;best=B}}u.hgo=best?best.id:0}const S=u.hgo&&BLDS.get(u.hgo);if(!S)return false;const dp=bWorld(S,((u.id%3)-1)*2.5,bFoot(S).d/2+2.5);if(goTo(u,dp.x,dp.z,spdOf(u),dt,1.2))u.spd=0;return true}const G=grpOf(u);if(G&&(G.mode==='march'||G.mode==='follow'))return false;
   if((u.hsT=(u.hsT||0)-dt)<=0){u.hsT=2;let best=null,bd=130*130;for(const B of BLDS.values())if(B.type==='infirm'&&B.team===u.team&&B.prog>=1){const q=d2(B,u);if(q<bd){bd=q;best=B}}u.hgo=best?best.id:0}
   const B=u.hgo&&BLDS.get(u.hgo);if(!B)return false;const dp=bWorld(B,0,bFoot(B).d/2+.8);if(goTo(u,dp.x,dp.z,UD[u.k].spd,dt,1.2)){u.in=B.id;u.healB=B.id;const p=bWorld(B,rnd(-1.5,1.5),rnd(-1,1));u.x=p.x;u.z=p.z;u.dirty=1}return true}
 function healerAI(u,dt){if(u.field){fieldMedic(u,dt);return}const I=BLDS.get(u.home);if(!I){killUnit(u,null,null);return}
-  if((u.scan=(u.scan||0)-dt)<=0){u.scan=1;let best=null,bs=1;nearUnits(I.x,I.z,45,o=>{if(o.team!==u.team||o.dead||o.in||o.hid||o.hp>=o.max||o===u||o.k===12||isSiege(o.k))return;let foe=false;nearUnits(o.x,o.z,12,q=>{if(!foe&&hostile(u.team,q.team)&&q.k!==11&&q.k!==12)foe=true});if(foe)return;const r=o.hp/o.max;if(r<bs){bs=r;best=o}});u.patient=best?best.id:0}
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=1;let best=null,bs=1;nearUnits(I.x,I.z,45,o=>{if(o.team!==u.team||o.dead||o.in||o.hid||o.hp>=o.max||o===u||isSiege(o.k))return;let foe=false;nearUnits(o.x,o.z,12,q=>{if(!foe&&hostile(u.team,q.team)&&q.k!==11&&q.k!==12)foe=true});if(foe)return;const r=o.hp/o.max;if(r<bs){bs=r;best=o}});u.patient=best?best.id:0}
   const o=u.patient&&UNITS.get(u.patient);if(o&&!o.dead&&o.hp<o.max){if(goTo(u,o.x,o.z,UD[19].spd,dt,1.6)){u.spd=0;u.face=Math.atan2(o.x-u.x,o.z-u.z);o.hp=Math.min(o.max,o.hp+5*dt);o.dirty=1;u.atkT=.3;u.work=1}return}
-  for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&P.hp<P.max&&Math.hypot(P.x-u.x,P.z-u.z)<2.5&&(u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:5})}
+  for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&(P.hp<P.max||(P.mount&&(P.hh??100)<100))&&Math.hypot(P.x-u.x,P.z-u.z)<2.5&&(u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:5})}
   const dp=bWorld(I,1.5,bFoot(I).d/2+1.4);if(goTo(u,dp.x,dp.z,UD[19].spd*.7,dt,1))u.spd=0}
 /* field medics: walk with their lord (or the nearest friendly soldiers) and patch up the wounded */
 function fieldMedic(u,dt){const o=ownerPos(u);let ax=null,az=null;
   if(o&&u.mode==='follow'){ax=o.x-Math.sin(o.face||0)*4.5;az=o.z-Math.cos(o.face||0)*4.5}
   else if((u.anT=(u.anT||0)-dt)<=0||!u.anc){u.anT=2;let best=null,bd=1e12;for(const q of UNITS.values()){if(q.team!==u.team||q===u||q.dead||!(isSoldier(q.k)||q.k===2))continue;const d=d2(q,u);if(d<bd){bd=d;best=q}}u.anc=best?best.id:0}
   if(ax==null){const q=u.anc&&UNITS.get(u.anc);if(q){ax=q.x-2;az=q.z-2}else{const H=heartOf(u.team);if(H){ax=H.x+2;az=H.z+3}}}
-  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;let best=null,bs=.97;const cx=ax??u.x,cz=az??u.z;nearUnits(cx,cz,16,q=>{if(q.team!==u.team||q.dead||q.in||q.hid||q.hp>=q.max||q===u||q.k===12||isSiege(q.k))return;const r=q.hp/q.max;if(r<bs){bs=r;best=q}});u.patient=best?best.id:0;
-    u.pp=null;for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&P.hp<P.max*.97&&Math.hypot(P.x-cx,P.z-cz)<16){if(!best||P.hp/P.max<bs){u.pp=P.peer;u.patient=0}break}}
+  if((u.scan=(u.scan||0)-dt)<=0){u.scan=.8;let best=null,bs=.97;const cx=ax??u.x,cz=az??u.z;nearUnits(cx,cz,16,q=>{if(q.team!==u.team||q.dead||q.in||q.hid||q.hp>=q.max||q===u||isSiege(q.k))return;const r=q.hp/q.max;if(r<bs){bs=r;best=q}});u.patient=best?best.id:0;
+    u.pp=null;for(const P of PLAYERS.values())if(P.team===u.team&&!P.dead&&!P.spec&&(P.hp<P.max*.97||(P.mount&&(P.hh??100)<97))&&Math.hypot(P.x-cx,P.z-cz)<16){if(!best||P.hp/P.max<bs){u.pp=P.peer;u.patient=0}break}}
   const P=u.pp&&PLAYERS.get(u.pp);
-  if(P&&!P.dead&&P.hp<P.max){if(goTo(u,P.x,P.z,UD[19].spd*1.1,dt,2)){u.spd=0;u.face=Math.atan2(P.x-u.x,P.z-u.z);u.atkT=.3;if((u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:6})}}return}
+  if(P&&!P.dead&&(P.hp<P.max||(P.mount&&(P.hh??100)<100))){if(goTo(u,P.x,P.z,UD[19].spd*1.1,dt,2)){u.spd=0;u.face=Math.atan2(P.x-u.x,P.z-u.z);u.atkT=.3;if((u.phT=(u.phT||0)-dt)<=0){u.phT=1;ev({k:'healp',p:P.peer,d:6})}}return}
   const q=u.patient&&UNITS.get(u.patient);if(q&&!q.dead&&q.hp<q.max){if(goTo(u,q.x,q.z,UD[19].spd*1.1,dt,1.6)){u.spd=0;u.face=Math.atan2(q.x-u.x,q.z-u.z);q.hp=Math.min(q.max,q.hp+6*dt);q.dirty=1;u.atkT=.3}return}
   if(ax!=null){if(Math.hypot(ax-u.x,az-u.z)>2.5)goTo(u,ax,az,UD[19].spd*(o?1.15:1),dt,1.5);else u.spd=0}else u.spd=0}
 /* ---------- the hall's own powers ---------- */
 const TRADEV={wood:1,stone:1,food:1,iron:2.5,leather:2,gold:5,starsteel:14};
+const isWooden=B=>['palisade','house','farm','stable','torch','barracks','workshop','gate','spikes','trap','outpost','infirm'].includes(B.type)&&!(B.lvl&&['house','gate','palisade'].includes(B.type))||(B.type==='store'&&!B.lvl)||(B.type==='tower'&&!B.lvl)||(B.type==='heart'&&!B.lvl);
+// mending your hall is slow and dear: stone, wood and gold, and never in the middle of a siege
+const fixCostH=B=>{const n=B.max-B.hp;return B.type==='heart'?{stone:Math.ceil(n/6),wood:Math.ceil(n/12),gold:Math.ceil(n/90)}:{wood:Math.max(1,Math.ceil(n/30)),stone:Math.ceil(n/45)}};
 function hallAct(t,peer,a,say){const T=TEAMS[t],H=heartOf(t);if(!T||!H||H.prog<1){say('You need a finished hall.','bad');return}
   if(a.op==='bell'){if(TIME<(T.bellCd||0)){say('The bell can ring again in '+Math.ceil(T.bellCd-TIME)+'s.','bad');return}T.bellT=TIME+50;T.bellCd=TIME+180;ev({k:'msg',t,s:'The bell rings! Every settler grabs a tool and fights for 50 seconds.',c:'gold',big:1});ev({k:'bell',x:H.x,z:H.z});return}
   if(a.op==='feast'){const c={food:60+T.pop*2,gold:6};if(TIME<(T.feastT||0)){say('The feast is still going.','bad');return}if(!costOk(T.stock,c)){say('A feast needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];T.feastT=TIME+180;T.growT=99;ev({k:'msg',t,s:'A feast in the hall! For three minutes settlers work 25% faster and newcomers arrive twice as quickly.',c:'good',big:1});return}
   if(a.op==='hire'){const c={food:30,gold:8};if(T.pop>=T.cap){say('No room: build more houses first.','bad');return}if(!costOk(T.stock,c)){say('Hiring needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];const n=Math.min(3,T.cap-T.pop);for(let i=0;i<n;i++){const u=mkU(1,t,H.x+rnd(-3,3),H.z+bFoot(H).hd+2+rnd(0,2),{job:'idle'});if(T.auto)u.job=pick(['wood','food','stone']);T.pop++}ev({k:'msg',t,s:`${n} settler${n>1?'s':''} answered your call and wait at the banner.`,c:'good'});return}
-  if(a.op==='fix'){const B=BLDS.get(a.id);if(!B||B.team!==t||B.prog<1||B.hp>=B.max)return;const n=B.max-B.hp,c={wood:Math.max(1,Math.ceil(n/30)),stone:Math.ceil(n/45)};if(!costOk(T.stock,c)){say('Mending needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];B.hp=B.max;B.burn=0;B.dirty=1;say(bName(B)+' mended.','good');return}
-  if(a.op==='repair'){const L=[...BLDS.values()].filter(B=>B.team===t&&B.prog>=1&&B.hp<B.max);let need=0;for(const B of L)need+=B.max-B.hp;if(!need){say('Nothing needs mending.');return}const c={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};if(!costOk(T.stock,c)){say('Mending everything needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];for(const B of L){B.hp=B.max;B.dirty=1;B.burn=0}ev({k:'msg',t,s:`${L.length} building${L.length>1?'s':''} mended.`,c:'good'});return}
+  if(a.op==='fix'){const B=BLDS.get(a.id);if(!B||B.team!==t||B.prog<1||B.hp>=B.max)return;if(B.burn>0){say('Put the fire out first: builders working on it will douse it.','bad');return}if(TIME-(B.lastHit||-99)<(B.type==='heart'?30:15)){say('You can\'t mend it while it\'s under attack.','bad');return}const n=B.max-B.hp,c=fixCostH(B);if(!costOk(T.stock,c)){say('Mending needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];B.hp=B.max;B.burn=0;B.dirty=1;say(bName(B)+' mended.','good');return}
+  if(a.op==='repair'){const L=[...BLDS.values()].filter(B=>B.team===t&&B.prog>=1&&B.hp<B.max&&B.type!=='heart'&&!(B.burn>0)&&TIME-(B.lastHit||-99)>=15);let need=0;for(const B of L)need+=B.max-B.hp;if(!need){say('Nothing needs mending.');return}const c={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};if(!costOk(T.stock,c)){say('Mending everything needs '+costTxt(c)+'.','bad');return}for(const k in c)T.stock[k]-=c[k];for(const B of L){B.hp=B.max;B.dirty=1;B.burn=0}ev({k:'msg',t,s:`${L.length} building${L.length>1?'s':''} mended.`,c:'good'});return}
   if(a.op==='trade'){const f=a.from,to=a.to;if(!TRADEV[f]||!TRADEV[to]||f===to)return;const give=Math.max(1,Math.round(a.n||10));if((T.stock[f]||0)<give){say('Not enough '+f+'.','bad');return}const rate=H.lvl>=2?.85:H.lvl>=1?.7:.55;const got=Math.floor(give*TRADEV[f]/TRADEV[to]*rate);if(got<1){say('Trade more than that.','bad');return}T.stock[f]-=give;T.stock[to]=(T.stock[to]||0)+got;say(`Traded ${give} ${f} for ${got} ${to}.`,'good');return}
   if(a.op==='rally'){T.rally={x:+a.x,z:+a.z};say('Rally point set: new soldiers gather there.','good');return}}
 function militiaAI(u,dt){const H=heartOf(u.team);if(!H)return false;if((u.scan=(u.scan||0)-dt)<=0){u.scan=.5;u.tgt=findFoe(u,28,false)||null;if(u.tgt){const o=tgtObj(u.tgt);if(!o||Math.hypot(o.x-H.x,o.z-H.z)>terrR(H)+20)u.tgt=null}}
@@ -1326,7 +1360,7 @@ function botThink(T,C){const t=T.id;
   const fs=T.stock.food>260?.08:T.stock.food>120?.16:.28;
   give('food',n<4?1:0);give('build',building?Math.min(4,1+Math.floor(n/7)):(n>=8?1:0));give('farm',Math.min(farms*3,n*fs*.8));give('food',Math.max(0,n*fs-(want.farm||0)-(want.food||0)));
   give('wood',Math.max(1,n*(T.stock.wood>300?.15:.32)));give('stone',n*(T.stock.stone>300?.05:.16));
-  if(tierOf(t)>=1){give('iron',n*(T.stock.iron>150?.04:.12));give('hunt',n>=7?1+n/(T.stock.leather>80?30:14):0)}if(H.lvl>=1)give('gold',Math.max(1,n*(T.stock.gold>60?.02:.06)));if(H.lvl>=1&&n>=14&&[...BLDS.values()].some(B=>B.team===t&&B.type==='outpost'&&B.prog>=1&&Math.hypot(B.x,B.z)<130))give('star',2+n/20);
+  if(tierOf(t)>=1){give('iron',n*(T.stock.iron>150?.04:.12));give('hunt',n>=7?1+n/(T.stock.leather>80?30:14):0)}if(H.lvl>=1)give('gold',Math.max(1,n*(T.stock.gold>60?.02:.06)));if(H.lvl>=1&&n>=12)give('star',1+n/22+([...BLDS.values()].some(B=>B.team===t&&B.type==='outpost'&&B.prog>=1&&Math.hypot(B.x,B.z)<130)?2:0));
   const L0=left;give('iron',hasBar?L0*.25:0);give('gold',H.lvl>=1?L0*.15:0);give('hunt',hasBar?L0*.15:0);give('stone',L0*.2);give('wood',left);
   const jc={};for(const u of settlers)jc[u.job]=(jc[u.job]||0)+1;
   let over=null,under=null,ob=0,ub=0;for(const j of JOBS){const d=(jc[j]||0)-(want[j]||0);if(d>ob){ob=d;over=j}if(-d>ub){ub=-d;under=j}}
@@ -1386,12 +1420,13 @@ function botThink(T,C){const t=T.id;
     else{const G=GROUPS.get('bot'+t+'|all');const ax=G?G.ax:H.x,az=G?G.az:H.z;
       const sd=Math.hypot(ax-W.x,az-W.z);if(W.ph==='stage'){if(W.bd==null||sd<W.bd-6){W.bd=sd;W.bt=TIME}}
       if(W.ph==='stage'&&(sd<12||TIME-W.bt>35)){W.ph='wait';W.wt=TIME}
-      else if(W.ph==='wait'&&(TIME-W.wt>8)){W.ph='assault';const blockers=[...BLDS.values()].filter(B=>B.team===W.to&&(B.type==='tower'||B.type==='gate')&&Math.hypot(B.x-W.x,B.z-W.z)<45).sort((a,b)=>d2(a,{x:W.x,z:W.z})-d2(b,{x:W.x,z:W.z}));const first=blockers[0]||tgtH;
+      else if(W.ph==='wait'&&(TIME-W.wt>8)){W.ph='assault';W.stuck=0;const first=tgtH;
         command(t,'bot'+t,{mode:'march',x:first.x,z:first.z,f:W.f,tb:first.id});W.sub=first.id;W.pt=TIME;W.php=first.hp}
+      // the assault goes straight for the hall; whatever stands in the way gets broken down on the march
       else if(W.ph==='assault'){const cur=BLDS.get(W.sub);
-        if(!cur||cur.team!==W.to){const next=[...BLDS.values()].filter(B=>B.team===W.to&&(B.type==='tower'||B.type==='gate'||B.type==='ballista')&&Math.hypot(B.x-ax,B.z-az)<30).sort((a,b)=>d2(a,{x:ax,z:az})-d2(b,{x:ax,z:az}))[0]||tgtH;W.sub=next.id;W.pt=TIME;W.php=next.hp;command(t,'bot'+t,{mode:'march',x:next.x,z:next.z,f:W.f,tb:next.id})}
-        else if(Math.hypot(cur.x-ax,cur.z-az)>45){W.pt=TIME;W.php=cur.hp}
-        else if(TIME-W.pt>40){if(cur.hp<W.php*.85){W.pt=TIME;W.php=cur.hp}else{W.stuck=(W.stuck||0)+1;if(W.stuck>=2){T.war=null;T.cool=TIME+120;command(t,'bot'+t,{mode:'defend'});ev({k:'msg',t:W.to,s:`${T.name}'s attack has broken against your walls — they are falling back.`,c:'good'})}else{W.sub=tgtH.id;W.pt=TIME;W.php=tgtH.hp;command(t,'bot'+t,{mode:'march',x:tgtH.x,z:tgtH.z,f:W.f,tb:tgtH.id})}}}}}}
+        if(!cur||cur.team!==W.to){W.sub=tgtH.id;W.pt=TIME;W.php=tgtH.hp;command(t,'bot'+t,{mode:'march',x:tgtH.x,z:tgtH.z,f:W.f,tb:tgtH.id})}
+        else if(TIME-W.pt>45){if(cur.hp<W.php*.92){W.pt=TIME;W.php=cur.hp;W.stuck=0}else{W.stuck=(W.stuck||0)+1;if(W.stuck>=4){T.war=null;T.cool=TIME+120;command(t,'bot'+t,{mode:'defend'});ev({k:'msg',t:W.to,s:`${T.name}'s attack has broken against your walls — they are falling back.`,c:'good'})}
+          else{const bl=[...BLDS.values()].filter(B=>B.team===W.to&&BT[B.type].wall&&Math.hypot(B.x-ax,B.z-az)<30).sort((a,b)=>d2(a,{x:ax,z:az})-d2(b,{x:ax,z:az}))[0]||tgtH;W.sub=bl.id;W.pt=TIME;W.php=bl.hp;command(t,'bot'+t,{mode:'march',x:bl.x,z:bl.z,f:W.f,tb:bl.id})}}}}}}
   else if(thr&&army.length){const G=GROUPS.get('bot'+t+'|all');if(!G||G.mode!=='defend')command(t,'bot'+t,{mode:'defend'})}
   else if(!T.shr&&mins>C.attack&&TIME>(T.cool||0)&&army.length>=6&&(!cntB(t,'workshop',true)||army.some(u=>isSiege(u.k))||mins>C.attack+10)){
     let best=null,bs=0;for(const o of TEAMS){if(o===T||!o.alive||!o.heart||!hostile(t,o.id))continue;const h=heartOf(o.id);if(!h)continue;const busy=o.war||(o.bot===false&&o.army<3)?1.4:1;const sc=myP/(defence(o.id)+2)*busy/(1+Math.hypot(h.x-H.x,h.z-H.z)/900);if(sc>bs){bs=sc;best=o}}
@@ -1505,14 +1540,14 @@ const pIdx=peer=>MATCH?Object.keys(MATCH.assign).indexOf(peer):-1;
 const ownIdx=u=>u.owner&&!u.owner.startsWith('bot')?pIdx(u.owner)+1:0;
 const isMine=u=>u.mir?u.oi>0&&u.oi===pIdx(MYPEER)+1:u.owner===MYPEER;
 function encU(u){return enc(u.id,3)+encX(u.x)+encX(u.z)+encF(u.face)+enc(u.animF|0,1)+enc(u.hp/u.max*63,1)+enc(u.team,1)+enc(u.k,1)+enc(gearOf(u),1)+enc(ownIdx(u),1)}
-function encB(B){return enc(B.id,3)+enc(BTYPES.indexOf(B.type),1)+enc(B.team,1)+encX(B.x)+encX(B.z)+enc(B.rot,1)+enc(B.hp/B.max*63,1)+enc(B.prog*63,1)+enc((B.lvl|0)+(B.burn>0?4:0)+(B.ring?8:0),1)}
+function encB(B){return enc(B.id,3)+enc(BTYPES.indexOf(B.type),1)+enc(B.team,1)+encX(B.x)+encX(B.z)+enc(Math.round((((+B.rot||0)%8)+8)%8*256)%2048,2)+enc(B.hp/B.max*63,1)+enc(B.prog*63,1)+enc((B.lvl|0)+(B.burn>0?4:0)+(B.ring?8:0),1)}
 /* ---------- host broadcasting ---------- */
 let snapT=0,bldT=0,tmT=0,evT=0,startT=0,rr=0,rrb=0,snapN=0;
 const FASTNET=()=>NET.mode==='peer'||NET.mode==='local';
 function hostNet(dt){if(NET.mode==='solo'||!NET.game){EVQ.length=0;return}snapT-=dt;bldT-=dt;tmT-=dt;evT-=dt;startT-=dt;
   if(snapT<=0){const fast=FASTNET();snapT=fast?.1:.25;snapN++;const out=[];const all=[...UNITS.values()];const eyes=[];for(const P of PLAYERS.values())if(!P.dead||P.spec)eyes.push(P);
     for(const u of all){const near=!fast||eyes.some(P=>Math.abs(P.x-u.x)<75&&Math.abs(P.z-u.z)<55);if(!near&&snapN%3)continue;const moved=Math.abs(u.x-(u.sx0??1e9))>.12||Math.abs(u.z-(u.sz0??1e9))>.12;if(u.dirty||moved||u.wasMv){out.push(u)}u.wasMv=moved}
-    for(let i=0;i<40&&all.length;i++){rr=(rr+1)%all.length;const u=all[rr];if(!out.includes(u))out.push(u)}
+    const rrN=Math.max(40,Math.ceil(all.length*snapT/2));for(let i=0;i<rrN&&all.length;i++){rr=(rr+1)%all.length;const u=all[rr];if(!out.includes(u))out.push(u)}
     let s='';for(const u of out){u.dirty=0;u.sx0=u.x;u.sz0=u.z;s+=encU(u);if(s.length>3600){gEmit('snap',{t:+TIME.toFixed(2),d:s});s=''}}if(s)gEmit('snap',{t:+TIME.toFixed(2),d:s})}
   if(bldT<=0){bldT=.5;const all=[...BLDS.values()],out=all.filter(B=>B.dirty);for(let i=0;i<16&&all.length;i++){rrb=(rrb+1)%all.length;if(!out.includes(all[rrb]))out.push(all[rrb])}
     let s='';for(const B of out){B.dirty=0;s+=encB(B);if(s.length>3600){gEmit('bld',{d:s});s=''}}if(s)gEmit('bld',{d:s})}
@@ -1529,14 +1564,14 @@ const hostNow=()=>performance.now()/1000+(CLK.off||0);
 function applySnap(m){const s=m.d,now=performance.now();clkSample(m.t);const st=m.t;for(let i=0;i+16<=s.length;i+=16){const id=dec(s,i,3),x=decX(s,i+3),z=decX(s,i+6),face=decF(s,i+9),an=dec(s,i+10,1),hp=dec(s,i+11,1)/63,team=dec(s,i+12,1),k=dec(s,i+13,1),gear=dec(s,i+14,1),oi=dec(s,i+15,1);
     let u=UNITS.get(id);if(!u){u={id,x,z,face,k,team,gear,animF:an,hpF:hp,tx:x,tz:z,tf:face,mir:1};UNITS.set(id,u)}
     if(u.hpF!=null&&hp<u.hpF-.001)u.hitT=.25;if(!u.h1||u.h1.t!==st){u.h0=u.h1;u.h1={t:st,x,z,f:face}}u.tx=x;u.tz=z;u.tf=face;u.animF=an;u.hpF=hp;u.team=team;u.k=k;u.gear=gear;u.oi=oi;u.seen=now;if(Math.hypot(u.x-x,u.z-z)>25){u.x=x;u.z=z}}}
-function applyBld(m){const s=m.d;for(let i=0;i+15<=s.length;i+=15){const id=dec(s,i,3),type=BTYPES[dec(s,i+3,1)],team=dec(s,i+4,1),x=decX(s,i+5),z=decX(s,i+8),rot=dec(s,i+11,1),hpF=dec(s,i+12,1)/63,prog=dec(s,i+13,1)/63,lb=dec(s,i+14,1);
+function applyBld(m){const s=m.d;for(let i=0;i+16<=s.length;i+=16){const id=dec(s,i,3),type=BTYPES[dec(s,i+3,1)],team=dec(s,i+4,1),x=decX(s,i+5),z=decX(s,i+8),rot=dec(s,i+11,2)/256,hpF=dec(s,i+13,1)/63,prog=dec(s,i+14,1)/63,lb=dec(s,i+15,1);
     let B=BLDS.get(id);const lvl=lb&3,burn=lb&4?1:0;
-    if(B&&(B.lvl!==lvl||Math.abs(B.x-x)>.02||Math.abs(B.z-z)>.02||B.rot!==rot)){remBld(id);B=null}
+    if(B&&(B.lvl!==lvl||Math.abs(B.x-x)>.02||Math.abs(B.z-z)>.02||Math.abs((+B.rot||0)-rot)>.003)){remBld(id);B=null}
     if(!B){B={id,type,team,x,z,rot,lvl,prog,hp:hpF,max:1,burn};addBld(B)}
     const stage=(B.prog>=.999)!==(prog>=.999);B.hp=hpF;B.max=1;B.prog=prog>=.985?1:prog;B.burn=burn;B.ring=lb&8?1:0;B.team=team;if(stage&&typeof bldMesh==='function')bldMesh(B)}}
 /* events (host applies its own, clients apply received) */
 function applyEv(e,local){switch(e.k){
-  case 'n':if(!local&&e.h>NHP[e.i]&&e.h<N0[e.i])break;NHP[e.i]=e.h;setNodeVis(e.i,e.h>0);if(local&&e.h<=0){const rg=[450,720,900,0,NT.bush.regrow*1.3,0][NTP[e.i]];if(rg)REGROW.push([e.i,TIME+rg*(.8+Math.random()*.4)])}break;
+  case 'n':if(!local&&e.h>NHP[e.i]&&e.h<N0[e.i])break;NHP[e.i]=e.h;setNodeVis(e.i,e.h>0);if(local&&e.h<=0){const rg=[450,720,900,900,NT.bush.regrow*1.3,600][NTP[e.i]];if(rg)REGROW.push([e.i,TIME+rg*(.8+Math.random()*.4)])}break;
   case 'rm':{const u=UNITS.get(e.id);if(u&&!local)UNITS.delete(e.id);if(e.f&&typeof deathFx==='function')deathFx(e.x,e.z);dropVis(e.id);break}
   case 'bx':{const B=BLDS.get(e.id);if(B&&typeof debris==='function')debris(B);remBld(e.id);break}
   case 'msg':if(ME.watch&&e.t!==-1&&e.p!==MYPEER)break;if(e.sub&&(e.t===MYTEAM||e.t===-1)&&(!ME.watch||e.t===-1)){banner(e.s,e.sub,6);toast(e.sub,'gold');break}if((e.t===-1||e.t===MYTEAM)&&(e.p==null)||e.p===MYPEER){if(e.q&&e.t!==-1&&e.p==null&&e.t===MYTEAM&&quietMsg(e.s))break;if(e.big)banner(e.s,'',4);else toast(e.s,e.c||'');if(e.x!=null&&e.c==='bad')alertAt(e.x,e.z)}break;
@@ -1552,7 +1587,8 @@ function applyEv(e,local){switch(e.k){
   case 'tp':if(e.p===MYPEER){ME.in=0;clearInterior&&clearInterior();ME.x=e.x;ME.z=e.z;toast('You crawl out of the tunnel far from home. Raise a new banner (E) when you are ready.','gold')}break;
   case 'rise':{const T=TEAMS[e.t];if(T){T.hidden=0;T.alive=true}break}
   case 'crown':if(e.t>=0){banner(`${tName(e.t)} stands alone`,`They will be crowned in ${fmtT(e.s)} unless a rival rises.`,5)}else toast('The crowning is called off — the war goes on!','gold');break;
-  case 'healp':if(e.p===MYPEER&&!ME.dead){ME.hp=Math.min(ME.max,ME.hp+e.d);if(TIME-(ME.hlT||-9)>6){ME.hlT=TIME;toast('The healer tends your wounds.','good')}}break;
+  case 'healh':if(e.p===MYPEER&&ME.mount&&ME.hhp<ME.hmax){ME.hhp=Math.min(ME.hmax,ME.hhp+e.d);if(TIME-(ME.hhT||-9)>8){ME.hhT=TIME;toast(e.s||'Your horse is being tended.','good')}}break;
+  case 'healp':if(e.p===MYPEER&&!ME.dead){if(ME.mount&&ME.hhp<ME.hmax)ME.hhp=Math.min(ME.hmax,ME.hhp+e.d);ME.hp=Math.min(ME.max,ME.hp+e.d);if(TIME-(ME.hlT||-9)>6){ME.hlT=TIME;toast('The healer tends your wounds.','good')}}break;
   case 'oil':oilFx(e.x,e.z);break;
   case 'chest':{const i=CHESTS.findIndex(c=>c.id===e.id);if(i>=0&&!local)CHESTS.splice(i,1);break}
   case 'drive':if(e.p===MYPEER){ME.drive=e.id;if(e.id)toast('You take the controls. Click to strike or fire · E to climb out.','good');else ME.drive=0}break;
@@ -1596,12 +1632,12 @@ let chipT=0,warnedNet=0;function netChip(dt){if((chipT-=dt)>0)return;chipT=.5;co
   const q=ms==null?'':ms<110?'good':ms<230?'ok':'bad';el.className='ping '+q;el.innerHTML=`<i></i>${ms==null?(IS_HOST?'Hosting':'…'):Math.round(ms)+' ms'}${route?' · '+route:''}`;el.title=IS_HOST?'Worst ping among your friends':'Round trip to the host';
   if(q==='bad'&&!warnedNet&&TIME>20){warnedNet=1;toast(route==='Via relay server'?'Your connection is going through a relay server, so fights may feel delayed. On the same Wi-Fi, or with a better signal, you get a direct link.':'High ping to the host. Fights may feel delayed.','warn')}}
 function pushPresence(dt){pushPos(dt);netChip(dt);if(!NET.game)return;presT-=dt;if(presT>0)return;presT=FASTNET()&&MATCH?.25:.15;
-  const p={nm:ME.name,tm:ME.watch?-1:MYTEAM,p:[Math.round(ME.x*10),Math.round(ME.z*10),Math.round(ME.face*100),ME.anim|0,Math.round(ME.sp*10)],hp:Math.round(ME.hp),mx:ME.max,mt:ME.mount|0,dd:ME.dead?1:0,sp:ME.spec?1:0,w:ME.wpn|0,in:ME.in|0,sh:ME.shield|0,ar:ME.armr|0,dv:ME.drive|0,hd:Math.round((ME.mount?ME.hd:ME.face)*100),hc:ME.hcoat|0,tl:ME.tl|0,rt:PING?Math.round(PING):0};
+  const p={nm:ME.name,tm:ME.watch?-1:MYTEAM,p:[Math.round(ME.x*10),Math.round(ME.z*10),Math.round(ME.face*100),ME.anim|0,Math.round(ME.sp*10)],hp:Math.round(ME.hp),mx:ME.max,mt:ME.mount|0,dd:ME.dead?1:0,sp:ME.spec?1:0,w:ME.wpn|0,in:ME.in|0,sh:ME.shield|0,ar:ME.armr|0,dv:ME.drive|0,hd:Math.round((ME.mount?ME.hd:ME.face)*100),hc:ME.hcoat|0,tl:ME.tl|0,hh:ME.mount&&ME.hmax?Math.round(ME.hhp/ME.hmax*100):100,rt:PING?Math.round(PING):0};
   const s=JSON.stringify(p);if(s===lastPres)return;lastPres=s;NET.game.presence(p).catch(()=>{})}
 function readPlayers(){if(!NET.game){PLAYERS.set(MYPEER,mePlayer());return}const seen=new Set([MYPEER]);PLAYERS.set(MYPEER,mePlayer());
   for(const pe of NET.game.peers()){if(pe.sameTab||pe.peer===MYPEER)continue;const pr=pe.presence||{};if(!pr.p)continue;seen.add(pe.peer);let P=PLAYERS.get(pe.peer);const team=MATCH&&MATCH.assign[pe.peer]!=null?MATCH.assign[pe.peer]:(pr.tm|0);
     if(!P){P={peer:pe.peer,x:pr.p[0]/10,z:pr.p[1]/10,rx:pr.p[0]/10,rz:pr.p[1]/10};PLAYERS.set(pe.peer,P)}
-    const fresh=P.posAt&&performance.now()/1000-P.posAt<.6;P.name=String(pr.nm||'Player').slice(0,20);P.team=team;if(!fresh){P.tx=pr.p[0]/10;P.tz=pr.p[1]/10;P.face=pr.p[2]/100;P.anim=pr.p[3];P.sp=(pr.p[4]||0)/10}P.rtt=pr.rt|0;if(!fresh){P.hp=pr.hp;P.dead=!!pr.dd}P.max=pr.mx||100;P.mount=pr.mt|0;P.spec=!!pr.sp;P.wpn=clamp(pr.w|0,0,WPN.length-1);P.in=pr.in|0;P.drive=pr.dv|0;if(!fresh)P.hd=(pr.hd!=null?pr.hd:pr.p[2])/100;P.hc=pr.hc|0;P.sh=pr.sh|0;P.armr=pr.ar|0;P.tl=pr.tl|0;
+    const fresh=P.posAt&&performance.now()/1000-P.posAt<.6;P.name=String(pr.nm||'Player').slice(0,20);P.team=team;if(!fresh){P.tx=pr.p[0]/10;P.tz=pr.p[1]/10;P.face=pr.p[2]/100;P.anim=pr.p[3];P.sp=(pr.p[4]||0)/10}P.rtt=pr.rt|0;if(!fresh){P.hp=pr.hp;P.dead=!!pr.dd}P.max=pr.mx||100;P.mount=pr.mt|0;P.spec=!!pr.sp;P.wpn=clamp(pr.w|0,0,WPN.length-1);P.in=pr.in|0;P.drive=pr.dv|0;if(!fresh)P.hd=(pr.hd!=null?pr.hd:pr.p[2])/100;P.hc=pr.hc|0;P.sh=pr.sh|0;P.armr=pr.ar|0;P.tl=pr.tl|0;P.hh=pr.hh==null?100:pr.hh;
     if(Math.hypot(P.x-P.tx,P.z-P.tz)>20){P.x=P.tx;P.z=P.tz}}
   for(const k of [...PLAYERS.keys()])if(!seen.has(k))PLAYERS.delete(k)}
 function interpPlayers(dt){const now=performance.now()/1000;for(const P of PLAYERS.values()){if(P.peer===MYPEER||P.tx==null)continue;
@@ -1612,7 +1648,7 @@ function interpPlayers(dt){const now=performance.now()/1000;for(const P of PLAYE
 // draw everything a little in the past, between two known positions; if the next one is late, keep it moving the way it was going
 function sampleH(h0,h1,rt,maxEx){if(!h1)return null;if(!h0||h1.t-h0.t<=.001)return{x:h1.x,z:h1.z,f:h1.f};const span=h1.t-h0.t;if(span>1.2)return rt>=h1.t?{x:h1.x,z:h1.z,f:h1.f}:{x:h0.x,z:h0.z,f:h0.f};
   if(rt<=h1.t){const a=clamp((rt-h0.t)/span,0,1);return{x:h0.x+(h1.x-h0.x)*a,z:h0.z+(h1.z-h0.z)*a,f:lerpA(h0.f,h1.f,a)}}const e=Math.min(rt-h1.t,maxEx);return{x:h1.x+(h1.x-h0.x)/span*e,z:h1.z+(h1.z-h0.z)/span*e,f:h1.f}}
-function interpUnits(dt){const k=Math.min(1,dt*7),now=performance.now(),rt=hostNow()-(FASTNET()?.13:.3);for(const u of [...UNITS.values()]){if(!u.mir)continue;if(now-u.seen>9000){UNITS.delete(u.id);dropVis(u.id);continue}const ox=u.x,oz=u.z;
+function interpUnits(dt){const k=Math.min(1,dt*7),now=performance.now(),rt=hostNow()-(FASTNET()?.13:.3);for(const u of [...UNITS.values()]){if(!u.mir)continue;if(now-u.seen>25000){UNITS.delete(u.id);dropVis(u.id);continue}const ox=u.x,oz=u.z;
     const S=CLK.off!=null&&sampleH(u.h0,u.h1,rt,.18);if(S){const j=Math.hypot(S.x-u.x,S.z-u.z)>12?1:Math.min(1,dt*22);u.x+=(S.x-u.x)*j;u.z+=(S.z-u.z)*j;u.face=lerpA(u.face,S.f,Math.min(1,dt*16))}else{u.x+=(u.tx-u.x)*k;u.z+=(u.tz-u.z)*k;u.face=lerpA(u.face,u.tf,k)}u.mv=Math.hypot(u.x-ox,u.z-oz)/Math.max(dt,.001);u.hitT=Math.max(0,(u.hitT||0)-dt)}}
 /* ---------- connection test: shows what the page can and can't reach ---------- */
 const CSPV=[];addEventListener('securitypolicyviolation',e=>{CSPV.push({dir:e.violatedDirective||e.effectiveDirective,uri:e.blockedURI,pol:(e.originalPolicy||'').slice(0,400),disp:e.disposition})});
@@ -1984,7 +2020,7 @@ function pStores(){const T=myT();let h=hdr('Storehouse','"Everything your people
 
 /* ---------- the local player ---------- */
 const ME={x:0,z:0,face:0,hp:100,max:100,dead:false,deadT:0,team:0,mount:0,pack:{},sp:0,anim:0,wpn:0,armr:0,workT:0,atkCd:0,in:0,force:null,wpns:{0:1},arrows:0,javs:0,drive:0,shield:0,block:false,spec:false,name:'You',hitT:0,regenT:0,lastHurt:-99,catchT:0};
-const mePlayer=()=>({hd:ME.mount?ME.hd:ME.face,hc:ME.hcoat|0,drive:ME.drive|0,peer:MYPEER,name:ME.name,team:ME.watch?-1:MYTEAM,x:ME.x,z:ME.z,face:ME.face,anim:ME.anim,sp:ME.sp,hp:ME.hp,max:ME.max,mount:ME.mount,dead:ME.dead,spec:ME.spec,wpn:ME.wpn,in:ME.in,sh:ME.shield,armr:ME.armr});
+const mePlayer=()=>({hd:ME.mount?ME.hd:ME.face,hc:ME.hcoat|0,hh:ME.mount&&ME.hmax?Math.round(ME.hhp/ME.hmax*100):100,drive:ME.drive|0,peer:MYPEER,name:ME.name,team:ME.watch?-1:MYTEAM,x:ME.x,z:ME.z,face:ME.face,anim:ME.anim,sp:ME.sp,hp:ME.hp,max:ME.max,mount:ME.mount,dead:ME.dead,spec:ME.spec,wpn:ME.wpn,in:ME.in,sh:ME.shield,armr:ME.armr});
 const packN=()=>Object.values(ME.pack).reduce((a,b)=>a+b,0);
 const keys={};let mouse={x:innerWidth/2,y:innerHeight/2,gx:0,gz:0,down:false,t:0};let TOUCHA=false;
 // no mouse? once the mouse has been still for a few seconds, you face where you walk and attacks lock on to whoever is in front
@@ -2125,8 +2161,9 @@ function meleeFoes(r,minDot){const fx=Math.sin(ME.face),fz=Math.cos(ME.face),out
 function resolveMySwing(){const sw=ME.swing;ME.swing=null;if(ME.dead)return;const W=sw.W,reach=W.reach+(ME.mount?.5:0);
   const hits=meleeFoes(reach,.55).slice(0,W.id==='hammer'?1:2);for(const h of hits){const dmg=+sw.dmg.toFixed(1);if(h.o.u){act({k:'hit',id:h.o.u.id,d:dmg});h.o.u.hitT=.25}else actTo({k:'hitp',p:h.o.P.peer,d:dmg})}
   if(hits.length){sfx.hit();return}
-  const B=sw.smash;if(B&&BLDS.has(B.id)&&bDist(B,ME.x,ME.z)<reach+.4){const L=bLocal(B,ME.x,ME.z),p=bWorld(B,clamp(L.lx,-L.f.w/2,L.f.w/2),clamp(L.lz,-L.f.d/2,L.f.d/2)),dx=p.x-ME.x,dz=p.z-ME.z,d=Math.hypot(dx,dz)||1;
-    if(d<.8||(dx*Math.sin(ME.face)+dz*Math.cos(ME.face))/d>.4){act({k:'hitb',id:B.id,d:+(sw.dmg*(W.id==='hammer'?1.8:1)).toFixed(1)});sfx.hit();return}}
+  let B=sw.smash;if(!B||!BLDS.has(B.id)){let bd=reach+.7;const fx=Math.sin(ME.face),fz=Math.cos(ME.face);nearBlds(ME.x,ME.z,12,o=>{if(!hostile(MYTEAM,o.team)||o.type==='trap')return;const d=bDist(o,ME.x,ME.z);if(d>=bd)return;const L=bLocal(o,ME.x,ME.z),p=bWorld(o,clamp(L.lx,-L.f.w/2,L.f.w/2),clamp(L.lz,-L.f.d/2,L.f.d/2)),dx=p.x-ME.x,dz=p.z-ME.z,q=Math.hypot(dx,dz)||1;if(q<.8||(dx*fx+dz*fz)/q>.2){bd=d;B=o}})}
+  if(B&&BLDS.has(B.id)&&bDist(B,ME.x,ME.z)<reach+.7){const L=bLocal(B,ME.x,ME.z),p=bWorld(B,clamp(L.lx,-L.f.w/2,L.f.w/2),clamp(L.lz,-L.f.d/2,L.f.d/2)),dx=p.x-ME.x,dz=p.z-ME.z,d=Math.hypot(dx,dz)||1;
+    if(d<.8||(dx*Math.sin(ME.face)+dz*Math.cos(ME.face))/d>.2){act({k:'hitb',id:B.id,d:+(sw.dmg*(W.id==='hammer'?1.8:1)).toFixed(1)});sfx.hit();return}}
   tone(300,.04,'triangle',.02,-100)}
 const MYARW=[];
 function updMyArrows(dt){for(let i=MYARW.length-1;i>=0;i--){const a=MYARW[i];let mv=32*dt,hit=null;
@@ -2205,20 +2242,20 @@ function dmgPop(x,z,d){if(!(d>0))return;const el=document.createElement('div');e
 const POPS=[];function pop3(x,z,t){const d=document.createElement('div');d.className='pop';d.textContent=t;d.style.fontSize='13px';$('#labels').appendChild(d);POPS.push({d,x,z,t:0})}
 function updPops(dt){for(let i=POPS.length-1;i>=0;i--){const p=POPS[i];p.t+=dt;const s=scr(p.x,3+p.t*2,p.z);p.d.style.left=s.x+'px';p.d.style.top=s.y+'px';p.d.style.opacity=1-p.t;if(p.t>1){p.d.remove();POPS.splice(i,1)}}}
 /* build ghost */
-function startMove(B){if(!B||B.team!==MYTEAM){toast('Point at one of your own buildings and press G to move it.','bad');return}if(ME.in===B.id){toast('Step outside first.','bad');return}startGhost(B.type,B);GHOST.rot=B.rot|0;toast(`Moving the ${bName(B)}: click where it should go · R rotates · Esc cancels`)}
+function startMove(B){if(!B||B.team!==MYTEAM){toast('Point at one of your own buildings and press G to move it.','bad');return}if(B.type==='heart'){toast('Your hall can\'t be moved: it stays where you raised your banner.','bad');return}if(ME.in===B.id){toast('Step outside first.','bad');return}startGhost(B.type,B);GHOST.rot=B.rot|0;toast(`Moving the ${bName(B)}: click where it should go · R rotates · Esc cancels`)}
 function hoverBld(){let out=null;nearBlds(mouse.gx,mouse.gz,8,B=>{if(!out&&bContains(B,mouse.gx,mouse.gz,.3))out=B});if(!out){let bd=4;nearBlds(ME.x,ME.z,8,B=>{const d=bDist(B,ME.x,ME.z);if(B.team===MYTEAM&&d<bd){bd=d;out=B}})}return out}
 function startGhost(type,moving){closePanel();if(GHOST&&GHOST.mesh)scene.remove(GHOST.mesh);const t=BT[type],w=type==='heart'?HEART_W[moving?moving.lvl:0]:t.w,d=type==='heart'?w:t.d;const g=new THREE.Group();const m=new THREE.Mesh(BOX,GHOST_OK);m.scale.set(w,t.wall?3:2.4,d);m.position.y=(t.wall?3:2.4)/2;g.add(m);
   if(!WALLISH.has(type)){const pad=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.22,depthWrite:false}));pad.scale.set(w+2,.06,d+2);pad.position.y=.05;g.add(pad)}
-  const ring=new THREE.Mesh(RING,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6}));ring.scale.setScalar(Math.max(w,d)*1.3);ring.position.y=.1;g.add(ring);scene.add(g);GHOST={type,rot:GHOST&&GHOST.type===type?GHOST.rot:0,mesh:g,box:m,ok:false,mv:moving?moving.id:0,lvl:moving?moving.lvl:0};if(type==='gate')toast('Click a fence (or face it and press Space) to turn it into a gate.')}
+  const ring=new THREE.Mesh(RING,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6}));ring.scale.setScalar(Math.max(w,d)*1.3);ring.position.y=.1;g.add(ring);scene.add(g);GHOST={type,rot:moving?(+moving.rot||0):GHOST&&GHOST.type===type?GHOST.rot:0,mesh:g,box:m,ok:false,mv:moving?moving.id:0,lvl:moving?moving.lvl:0};if(type==='gate')toast('Click a fence (or face it and press Space) to turn it into a gate.')}
 function wallSnap(type){const t=BT[type],mx=mouse.gx,mz=mouse.gz,kb=kbAim();GHOST.rep=0;
-  if(type==='gate'){let hit=null;nearBlds(mx,mz,6,B=>{if(!hit&&B.team===MYTEAM&&(B.type==='palisade'||B.type==='wall')&&bContains(B,mx,mz,.4))hit=B});if(hit){GHOST.rep=hit.id;GHOST.rot=hit.rot|0;return{x:hit.x,z:hit.z}}}
+  if(type==='gate'&&!GHOST.mv){let hit=null;nearBlds(mx,mz,6,B=>{if(!hit&&B.team===MYTEAM&&(B.type==='palisade'||B.type==='wall')&&bContains(B,mx,mz,.4))hit=B});if(hit){GHOST.rep=hit.id;GHOST.rot=+hit.rot||0;return{x:hit.x,z:hit.z}}}
   if(GHOST.chain&&Math.hypot(mx-GHOST.chain.x,mz-GHOST.chain.z)>16)GHOST.chain=null;
-  let best=GHOST.chain||null,bd=kb?7:9;if(!best)nearBlds(mx,mz,16,B=>{if(B.team!==MYTEAM||!BT[B.type].wall)return;for(const e of wallEnds(B)){const d=Math.hypot(e.x-mx,e.z-mz);if(d<bd){let free=true;nearBlds(e.x,e.z,7,o=>{if(o!==B&&BT[o.type].wall&&o.team===MYTEAM)for(const q of wallEnds(o))if(Math.hypot(q.x-e.x,q.z-e.z)<.3)free=false});if(free){bd=d;best=e}}}});
+  let best=GHOST.chain||null,bd=kb?7:9;if(!best)nearBlds(mx,mz,16,B=>{if(B.team!==MYTEAM||!BT[B.type].wall||B.id===GHOST.mv)return;for(const e of wallEnds(B)){const d=Math.hypot(e.x-mx,e.z-mz);if(d<bd){let free=true;nearBlds(e.x,e.z,7,o=>{if(o!==B&&o.id!==GHOST.mv&&BT[o.type].wall&&o.team===MYTEAM)for(const q of wallEnds(o))if(Math.hypot(q.x-e.x,q.z-e.z)<.3)free=false});if(free){bd=d;best={x:e.x,z:e.z,pr:+B.rot||0}}}}});
   GHOST.anchor=best;if(!best){if(kb&&!GHOST.userRot)GHOST.rot=myFaceRot();return{x:Math.round(mx),z:Math.round(mz)}}
-  if(kb){if(!GHOST.userRot)GHOST.rot=myFaceRot()}else{const dx=mx-best.x,dz=mz-best.z;if(Math.hypot(dx,dz)>.8){const k=Math.round(Math.atan2(-dz,dx)/(Math.PI/4));GHOST.rot=((k%8)+8)%8}}const a=GHOST.rot*Math.PI/4,h=t.w/2;
+  if(kb){if(!GHOST.userRot)GHOST.rot=myFaceRot()}else{const dx=mx-best.x,dz=mz-best.z;if(Math.hypot(dx,dz)>.8){const kc=Math.atan2(-dz,dx)/(Math.PI/4),k=Math.round(kc);GHOST.rot=((k%8)+8)%8;if(best.pr!=null)for(const cand of[best.pr,best.pr+4]){const df=((kc-cand)%8+12)%8-4;if(Math.abs(df)<.75){GHOST.rot=+((cand%8+8)%8).toFixed(4);break}}}}const a=GHOST.rot*Math.PI/4,h=t.w/2;
   return{x:+(best.x+Math.cos(a)*h).toFixed(2),z:+(best.z-Math.sin(a)*h).toFixed(2)}}
 function updGhost(){if(!GHOST)return;const t=BT[GHOST.type];let x,z;
-  if(kbAim()){const reach=Math.max(t.w||2,t.d||2)/2+2.2;mouse.gx=ME.x+Math.sin(ME.face)*reach;mouse.gz=ME.z+Math.cos(ME.face)*reach}if(t.wall&&!GHOST.mv){const p=wallSnap(GHOST.type);x=p.x;z=p.z}else{x=Math.round(mouse.gx/2)*2;z=Math.round(mouse.gz/2)*2}GHOST.x=x;GHOST.z=z;GHOST.mesh.position.set(x,0,z);GHOST.mesh.rotation.y=GHOST.rot*Math.PI/4;
+  if(kbAim()){const reach=Math.max(t.w||2,t.d||2)/2+2.2;mouse.gx=ME.x+Math.sin(ME.face)*reach;mouse.gz=ME.z+Math.cos(ME.face)*reach}if(t.wall){const p=wallSnap(GHOST.type);x=p.x;z=p.z}else{x=Math.round(mouse.gx/2)*2;z=Math.round(mouse.gz/2)*2}GHOST.x=x;GHOST.z=z;GHOST.mesh.position.set(x,0,z);GHOST.mesh.rotation.y=GHOST.rot*Math.PI/4;
   const r=GHOST.mv?moveOk(x,z):canPlace(MYTEAM,GHOST.type,x,z,GHOST.rot,GHOST.rep||undefined);GHOST.ok=r.ok;GHOST.why=r.why;const c=GHOST.mv?{}:BT[GHOST.type].cost;const afford=costOk(myT().stock,c);GHOST.box.material=r.ok&&afford?GHOST_OK:GHOST_NO;GHOST.afford=afford;
   // drag along the ground to paint a line of fence: each time the cursor passes the end of the next section, it goes down
   if(t.wall&&!GHOST.mv&&!GHOST.rep&&GHOST.chain&&mouse.down&&!kbAim()&&r.ok&&afford){const a=GHOST.rot*Math.PI/4;const proj=(mouse.gx-GHOST.chain.x)*Math.cos(a)-(mouse.gz-GHOST.chain.z)*Math.sin(a);if(proj>=t.w*.9)placeGhost(true)}
@@ -2334,7 +2371,7 @@ function pTown(){const T=myT();if(!T.heart)return pFound();const jc=T.jc||{};let
   if(T.foreman)h+=row('Focus','What should he favour?',['bal','food','wood','stone','iron','gold'].map(f=>Bt(f==='bal'?'Balanced':f[0].toUpperCase()+f.slice(1),()=>{act({k:'foreman',on:true,focus:f});T.focus=f;pend(T,{focus:f,foreman:true})},{cls:'ib'+((T.focus||'bal')===f?' on':'')})).join(''));
   h+=row('Auto-assign newcomers',T.auto?'New settlers pick a useful job by themselves':'New settlers wait at your banner until you give them work',Bt(T.auto?'On':'Off',()=>{const v=!T.auto;act({k:'auto',on:v});T.auto=v;pend(T,{auto:T.auto})},{cls:'ib'+(T.auto?' on':'')}));
   h+=`<div class="jobs">`;for(const j of JOBS){if(j==='idle')continue;const n=jc[j]||0;h+=`<div class="job" title="${esc(JOBD[j])}"><span>${JOBN[j]}</span>`+Bt('−',()=>{if((T.jc[j]||0)>0){act({k:'job',from:j,to:'idle'});T.jc[j]--;T.jc.idle=(T.jc.idle||0)+1;pend(T,{jc:{...T.jc}})}},{dis:!n})+`<span class="cnt">${n}</span>`+Bt('+',()=>{act({k:'job',from:(T.jc.idle||0)>0?'idle':'any',to:j});if((T.jc.idle||0)>0)T.jc.idle--;T.jc[j]=(T.jc[j]||0)+1;pend(T,{jc:{...T.jc}})},{dis:!(T.pop-(T.army||0)-(jc.guard||0))})+`</div>`}h+=`<div class="job"><span>Idle</span><span class="cnt">${idle}</span></div></div><p class="d" style="margin-top:4px">Hover a job to see what it does.</p>`;  {const H=heartOf(MYTEAM);const segs=ringSegs(MYTEAM),type=T.ring?T.ring.type:'palisade',k=ringK(H),built=segs.length,todo=segs.filter(B=>B.prog<1).length;const rc=ringCost(MYTEAM,type);const stale=T.ring&&T.ring.k<k;
-    h+=sec('Defences');if(!built){h+=row('Wall your land',rc.P.length+' sections of '+(type==='wall'?'stone wall':'palisade')+' in a ring along your border, with a gate on each side. About '+costTxt(rc.c)+' in all, paid section by section as your builders raise it.',Bt((BT[type].tier||0)>tierOf(MYTEAM)?'🔒 '+TIERN[BT[type].tier]:'Mark it out',()=>act({k:'ring',op:'build'}),{dis:(BT[type].tier||0)>tierOf(MYTEAM)}))}
+    h+=sec('Defences');if(!built){h+=row('Wall your land',rc.P.length+' sections of '+(type==='wall'?'stone wall':'palisade')+' in a perfect circle just inside your border, with '+ringGeo(H).gates+' gates spaced evenly around it. Traps, spikes, torches and towers can go up to '+EDGE_R+' paces outside it. About '+costTxt(rc.c)+' in all, paid section by section as your builders raise it.',Bt((BT[type].tier||0)>tierOf(MYTEAM)?'🔒 '+TIERN[BT[type].tier]:'Mark it out',()=>act({k:'ring',op:'build'}),{dis:(BT[type].tier||0)>tierOf(MYTEAM)}))}
     else{h+=row((type==='wall'?'Stone':'Wooden')+' wall',built+' sections'+(todo?', '+todo+' still being raised':'')+(rc.n&&!stale?' · '+rc.n+' gaps':''),rc.n&&!stale?Bt('Fill gaps',()=>act({k:'ring',op:'build'})):'');
       if(type==='palisade'){const n=segs.filter(B=>B.type==='palisade').length;h+=row('Upgrade to stone','Every wooden section becomes stone wall (gates stay): about '+n*12+' stone, paid as each section is rebuilt. Needs a Town Hall.',Bt(H.lvl?'Upgrade':'🔒 Town Hall',()=>act({k:'ring',op:'stone'}),{dis:!H.lvl}))}
       if(stale){const c2=ringCost(MYTEAM,type);h+=row('Move it out to your new border','Your land has grown. The old ring comes down (40% salvaged) and a bigger one is marked out along the new border: about '+costTxt(c2.c)+', paid as it goes up.',Bt('Expand',()=>act({k:'ring',op:'expand'})))}}}
@@ -2367,16 +2404,17 @@ function bldInfo(B){if(!BLDS.has(B.id))return hdr('Gone','This building is no mo
   else if(t==='smithy')h+=row('Forge',`Makes your weapons, tools and armour.`,Bt('Gear',()=>openPanel(pSmithy))+Bt('Research',()=>openPanel(pResearch)));
   else h+=row('Purpose',BT[t].d1||'','');
   return h}
-function bldFooter(B){B=BLDS.get(B.id);if(!B||B.team!==MYTEAM)return'';let h='';const L=UPG[B.type]&&UPG[B.type][B.lvl|0],H=heartOf(MYTEAM);h+=sec('This building')+row('Health',`${Math.round(B.hp)}/${Math.round(B.max)}${B.burn>0?' · on fire!':''}`,B.hp<B.max&&B.prog>=1?Bt('Mend',()=>act({k:'hall',op:'fix',id:B.id}),{dis:!stockOk(fixCost(B))}):'');
+function bldFooter(B){B=BLDS.get(B.id);if(!B||B.team!==MYTEAM)return'';let h='';const L=UPG[B.type]&&UPG[B.type][B.lvl|0],H=heartOf(MYTEAM);h+=sec('This building')+row('Health',`${Math.round(B.hp)}/${Math.round(B.max)}${B.burn>0?' · on fire!':''}`,B.hp<B.max&&B.prog>=1?Bt(B.burn>0?'On fire':TIME-(B.lastHit||-99)<(B.type==='heart'?30:15)?'Under attack':'Mend',()=>act({k:'hall',op:'fix',id:B.id}),{dis:!stockOk(fixCost(B))||B.burn>0||TIME-(B.lastHit||-99)<(B.type==='heart'?30:15)}):'');
   if(B.hp<B.max&&B.prog>=1)h=h.replace('</small>',' · mending costs '+costTxt(fixCost(B))+'</small>');
   if(L&&B.type!=='heart'){const lock=L.need&&(!H||H.lvl<L.need);h+=row(`Upgrade to ${L.n}`,`${costTxt(L.cost)} · ${L.d}${lock?' · needs a '+(L.need===2?'Keep':'Town Hall'):''}`,Bt('Upgrade',()=>{act({k:'bup',id:B.id});sfx.build()},{dis:lock||B.prog<1||!stockOk(L.cost)}),lock)}
   return h+demoRow(B)}
-const fixCost=B=>{const n=B.max-B.hp;return{wood:Math.max(1,Math.ceil(n/30)),stone:Math.ceil(n/45)}};
+const fixCost=B=>fixCostH(B);
 function hallPowers(T){const H=heartOf(MYTEAM);if(!H||H.prog<1)return'';let h='';const cd=T.bellCd>0?T.bellCd:0,fe=T.feastT>0?T.feastT:0;
   h+=row('🔔 Ring the bell',cd?`Rings again in ${cd}s`:'Every settler grabs a tool and fights raiders near your hall for 50 seconds. Then back to work.',Bt('Ring',()=>{act({k:'hall',op:'bell'});sfx.horn&&sfx.horn()},{dis:!!cd}));
   const fc={food:60+T.pop*2,gold:6};h+=row('🍖 Hold a feast',fe?`The feast goes on (${fe}s): settlers work 25% faster, newcomers come twice as fast`:`${costTxt(fc)} · for 3 minutes settlers work 25% faster and newcomers arrive twice as quickly`,Bt('Feast',()=>act({k:'hall',op:'feast'}),{dis:!!fe||!stockOk(fc)}));
   h+=row('📯 Send for settlers',T.pop>=T.cap?'No room — build houses first':'30 food, 8 gold · up to 3 settlers arrive at once and wait at your banner',Bt('Send',()=>act({k:'hall',op:'hire'}),{dis:T.pop>=T.cap||!stockOk({food:30,gold:8})}));
-  let need=0,nb=0;for(const B of BLDS.values())if(B.team===MYTEAM&&B.prog>=1&&B.hp<B.max){need+=B.max-B.hp;nb++}const rc={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};h+=row('🔨 Mend everything',nb?`${nb} damaged · ${costTxt(rc)} mends them all at once and puts out fires`:'Nothing is damaged',Bt('Mend',()=>act({k:'hall',op:'repair'}),{dis:!nb||!stockOk(rc)}));
+  if(H.hp<H.max){const c=fixCostH(H);h+=row('🏰 Repair the hall',`${Math.round(H.hp/H.max*100)}% health · ${costTxt(c)}. Not while it burns or for 30s after it is hit. Builders also patch it, slowly.`,Bt('Repair',()=>act({k:'hall',op:'fix',id:H.id}),{dis:!stockOk(c)||H.burn>0}))}
+  let need=0,nb=0;for(const B of BLDS.values())if(B.team===MYTEAM&&B.prog>=1&&B.hp<B.max&&B.type!=='heart'&&!(B.burn>0)){need+=B.max-B.hp;nb++}const rc={wood:Math.ceil(need/30),stone:Math.ceil(need/45)};h+=row('🔨 Mend everything',nb?`${nb} damaged · ${costTxt(rc)} mends them all at once (not ones that are burning or under attack; your hall is repaired separately)`:'Nothing is damaged',Bt('Mend',()=>act({k:'hall',op:'repair'}),{dis:!nb||!stockOk(rc)}));
   if(!PST.tf)PST.tf='wood';if(!PST.tt)PST.tt='gold';const rate=H.lvl>=2?.85:H.lvl>=1?.7:.55,give=PST.tf==='starsteel'?5:PST.tf==='gold'?10:30,got=Math.floor(give*TRADEV[PST.tf]/TRADEV[PST.tt]*rate);
   h+=`<div class="prow"><div class="t"><b>⚖ Market</b><small>Trade at your hall. Better rates at a Town Hall and Keep (${Math.round(rate*100)}%). Starsteel is worth the most.</small><div class="chips">`;for(const r of RES){PACTS.push(()=>{PST.tf=r;if(PST.tt===r)PST.tt=r==='gold'?'wood':'gold'});h+=`<button class="ib${PST.tf===r?' on':''}" data-a="${PACTS.length-1}">${r}</button>`}h+=` → `;for(const r of RES){if(r===PST.tf)continue;PACTS.push(()=>{PST.tt=r});h+=`<button class="ib${PST.tt===r?' on':''}" data-a="${PACTS.length-1}">${r}</button>`}h+=`</div></div><div class="btns">`+Bt(`${give} ${PST.tf} → ${got} ${PST.tt}`,()=>act({k:'hall',op:'trade',from:PST.tf,to:PST.tt,n:give}),{dis:(T.stock[PST.tf]||0)<give||got<1})+`</div></div>`;return h}
 function pInfirm(){const T=myT();let inside=0,wounded=0;for(const u of UNITS.values()){if(u.team!==MYTEAM||u.k===12)continue;if(u.in&&BLDS.get(u.in)&&BLDS.get(u.in).type==='infirm')inside++;else if(u.hp<u.max*.6)wounded++}
@@ -2402,6 +2440,8 @@ function pStable(){const T=myT();let h=hdr('Stable',`Your kingdom owns ${T.horse
   h+=row('Saddle up','Ride out on one of your horses',Bt('Ride out',()=>{act({k:'saddle'});sfx.ok()},{cls:'btn',dis:!(T.horses>0)}),!(T.horses>0));
   BARD.forEach((b,i)=>{if(!i)return;const lock=b.need&&!hasB(MYTEAM,'smithy');h+=row(`Armour a horse: ${b.n}`,`${costTxt(b.cost)} · +${b.hp} health for its rider${lock?' · needs a Smithy':''}`,Bt('Fit',()=>act({k:'bard',tier:i}),{dis:lock||!stockOk(b.cost)}),lock)});
   h+=row('Breed horses',T.breedT>0?`A foal is on the way (${T.breedT}s)`:'Two horses + 30 food → a foal in a minute',Bt('Breed',()=>act({k:'breed'}),{dis:T.breedT>0||T.horses<2||!stockOk({food:30})}));
+  {let hurt=0,miss=0;for(const o of UNITS.values()){if(o.team!==MYTEAM||!(o.k===12||isCav(o.k)))continue;const hf=o.hpF!=null?o.hpF:o.hp/o.max;if(hf<.999){hurt++;miss+=(1-hf)*(o.max&&o.max>1?o.max:UD[o.k].hp*1.6)}}const mine=ME.mount&&ME.hhp<ME.hmax;if(mine){hurt++;miss+=ME.hmax-ME.hhp}const fc={food:Math.max(1,Math.ceil(miss/8))};
+    h+=row('Treat your horses',hurt?`${hurt} hurt${mine?' (including yours)':''} · ${costTxt(fc)} heals every horse and rider\'s mount at once. Horses in their stalls or standing near a Stable heal by themselves, and field medics tend them too.`:'Every horse is well. Hurt horses heal in their stalls or near any Stable.',Bt('Treat',()=>act({k:'treath'}),{dis:!hurt||!stockOk(fc)}))}
   h+=row('Buy from a trader','40 food, 10 gold',Bt('Buy',()=>act({k:'buy'}),{dis:!stockOk({food:40,gold:10})}));h+=keeperUp('stable');return h}
 function pSmithy(){const sm=hasB(MYTEAM,'smithy');let h=hdr('Your gear',`Weapons, armour, tools and packs for you, paid from your kingdom's stores. Most need a Barracks or a Smithy. Q switches weapons · hold right mouse to block with a shield.`);
   const card=K2=>{if((K2.tier||0)>tierOf(MYTEAM))return`<div class="card2 lock"><b>${K2.n}</b><span class="cost">🔒 ${TIERN[K2.tier]}</span><small>${K2.d||''}</small></div>`;const w=WPN.findIndex(x=>x.id===K2.id);const owned=K2.edge?!!ME.edge:K2.tool?((ME.tools||{})[K2.tool]||0)>=K2.lv:K2.pack?(ME.packLv||0)>=K2.pack:K2.arm?ME.armr>=K2.arm:((w>=0&&ME.wpns[w])||(K2.id==='shield'&&ME.shield));const lock=K2.need&&!hasB(MYTEAM,K2.need);
@@ -2623,7 +2663,7 @@ function updTip(dt){tipT-=dt;if(tipT>0)return;tipT=.08;const tip=$('#tip');if(!M
     if(u.k<11)h+=`<small>${Math.round((u.mir?u.hpF:u.hp/u.max)*100)}% health</small>`}
   else if(out.P){const P=out.P,T=TEAMS[P.team];h=`<b>${esc(P.name)}</b> · <span style="color:${T?T.css:'#000'}">${T?esc(T.name):''}</span><small>${relTxt(P.team)==='yours'?'Your ally':relTxt(P.team)==='truce'?'Under truce':'Enemy lord'} · ${Math.round(P.hp/P.max*100)}% health</small>`}
   else if(out.n!=null){const tp=NTYPES[NTP[out.n]],N=NODEN[tp];h=`<b>${N[0]}</b> · ${N[1]}<small>${NHP[out.n]} left · ${N[2]}</small>`}
-  else{const B=out.B,T=TEAMS[B.team],rel=relTxt(B.team);h=`<b>${bName(B)}</b>${B.type!=='heart'&&UPG[B.type]?` <span style="color:#66645f">(level ${(B.lvl|0)+1}/${UPG[B.type].length+1})</span>`:''} · <span style="color:${T?T.css:'#000'}">${T?esc(T.name):''}</span><small>${B.prog<1?`Being built · ${Math.round(B.prog*100)}%`:`${Math.round(B.hp/B.max*100)}% health`}${rel==='yours'?(ENTER.includes(B.type)?' · walk in through the door':'')+' · G to move'+(UPG[B.type]&&UPG[B.type][B.lvl|0]?' · U to upgrade':''):rel==='enemy'?' · click to smash, F to burn'+(ENTER.includes(B.type)?', E to force the door':''):''}</small>`}
+  else{const B=out.B,T=TEAMS[B.team],rel=relTxt(B.team);h=`<b>${bName(B)}</b>${B.type!=='heart'&&UPG[B.type]?` <span style="color:#66645f">(level ${(B.lvl|0)+1}/${UPG[B.type].length+1})</span>`:''} · <span style="color:${T?T.css:'#000'}">${T?esc(T.name):''}</span><small>${B.prog<1?`Being built · ${Math.round(B.prog*100)}%`:`${Math.round(B.hp/B.max*100)}% health`}${rel==='yours'?(ENTER.includes(B.type)?' · walk in through the door':'')+(B.type==='heart'||B.ring?'':' · G to move · X twice to pull down')+(UPG[B.type]&&UPG[B.type][B.lvl|0]?' · U to upgrade':''):rel==='enemy'?' · click to smash, F to burn'+(ENTER.includes(B.type)?', E to force the door':''):''}</small>`}
   tip.innerHTML=h;tip.hidden=false;tip.style.left=Math.min(innerWidth-270,mouse.x+18)+'px';tip.style.top=(mouse.y+16)+'px'}
 
 $('#kList').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&specOn())specJumpTeam(+b.dataset.t)});
