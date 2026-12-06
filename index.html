@@ -75,7 +75,7 @@ button{font-family:inherit}
 #tip{position:fixed;z-index:6;pointer-events:none;font-size:13px;padding:4px 9px;border-radius:9px;max-width:260px;line-height:1.3}
 #tip b{font-weight:600}#tip small{display:block;color:var(--mute);font-size:12px}
 .hpb{position:absolute;transform:translate(-50%,-100%);width:38px;height:7px;border:2px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}
-.hpb.big{width:70px;height:9px}
+.hpb.big{width:70px;height:9px}.hpb.me{width:56px;height:9px}
 .hpb i{display:block;height:100%;background:var(--red)}
 .hpb.pr i{background:var(--gold)}
 .pop.dmg{color:#e6c77a;font-size:17px!important}.pop.dmg.big{color:#ff8a3a;font-size:21px!important}
@@ -268,6 +268,13 @@ let mute=false;
 function tone(f,d=.08,type='square',v=.05,slide=0){const a=au();if(!a||mute)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),a.currentTime+d);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d)}
 const sfx={chop:()=>tone(180,.07,'triangle',.07,-60),hit:()=>tone(120,.09,'sawtooth',.05,-50),hurt:()=>tone(90,.18,'sawtooth',.06,-40),build:()=>tone(330,.06,'square',.04,40),coin:()=>{tone(880,.06,'square',.03);setTimeout(()=>tone(1320,.08,'square',.03),60)},
   horn:()=>{tone(196,.5,'sawtooth',.05);setTimeout(()=>tone(262,.6,'sawtooth',.05),250)},neigh:()=>tone(520,.3,'triangle',.05,-260),bad:()=>tone(160,.22,'square',.04,-60),ok:()=>{tone(523,.07,'triangle',.05);setTimeout(()=>tone(784,.1,'triangle',.05),70)},thwip:()=>tone(900,.05,'triangle',.03,-500),boom:()=>tone(60,.35,'sawtooth',.08,-30)};
+function toolSnd(id,v=1){if(v<.05)return;id=(id||'').replace(/_(iron|steel|star)$/,'');
+  if(id==='axe'){tone(170,.08,'triangle',.08*v,-70);tone(95,.06,'square',.02*v,-30)}
+  else if(id==='pick'){tone(1250,.05,'square',.022*v,-350);tone(210,.06,'triangle',.05*v,-60)}
+  else if(id==='hammer'){tone(300,.05,'square',.035*v,-120);tone(140,.07,'triangle',.05*v,-40)}
+  else if(id==='sickle'){tone(1500,.07,'triangle',.018*v,-900)}
+  else if(id==='bag'){tone(420,.05,'triangle',.015*v,-200)}
+  else tone(180,.07,'triangle',.06*v,-60)}
 /* toasts, banners */
 function toast(t,cls=''){const d=document.createElement('div');d.className='toast card '+cls;d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),3800);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
 let bannerT=0;function banner(t,s='',dur=3.5){const b=$('#banner');b.innerHTML=esc(t)+(s?'<small>'+esc(s)+'</small>':'');b.hidden=false;b.style.animation='none';b.offsetWidth;b.style.animation='';bannerT=dur}
@@ -341,7 +348,7 @@ function animRig(r,dt,spd,mode){
   // a lance rides upright, and drops level to point straight ahead when couched
   if(r.lanceT&&mode==='ride'){r.cv=(r.cv||0)+((r.couch?1:0)-(r.cv||0))*Math.min(1,dt*9);a0=-1.45+r.cv*1.38;if(r.toolG){r.toolG.scale.y=1+r.cv*.45;r.toolG.position.y=-r.cv*.1}}
   else if(r.couch)a0=-.08;
-  if(r.work>0){a0=-1.4-Math.sin(r.t*11)*.9;a1=-.4}
+  if(r.work>0){const R=r.wrate||11;if(!r.wOn){r.wOn=1;r.wp=.2}const p0=r.wp;r.wp+=dt*R;const L=1.5*Math.PI,T=2*Math.PI;if(Math.floor((r.wp-L)/T)>Math.floor((p0-L)/T)&&typeof rigContact==='function')rigContact(r);a0=-1.4-Math.sin(r.wp)*.9;a1=-.4}else{if(r.wOn&&r.wp>2.8&&r.wp<1.5*Math.PI&&typeof rigContact==='function')rigContact(r);r.wOn=0}
   r.arms[0].position.z=r.arms[0].userData.z0??(r.arms[0].userData.z0=r.arms[0].position.z);
   if(r.atk>0){r.atk=Math.max(0,r.atk-dt);const k=1-r.atk/.3;if(r.pole){const th=Math.sin(Math.min(1,k*1.2)*Math.PI);a0=-1.25-th*.3;r.arms[0].position.z+=th*.45}else a0=-2.8*Math.sin(Math.min(1,k*1.15)*Math.PI)}
   r.arms[0].rotation.x=a0;r.arms[1].rotation.x=a1;r.arms[1].rotation.z=mode==='block'?-.55:mode==='wave'?.5+Math.sin(r.t*10)*.35:0;if(r.shield)r.shield.rotation.x=Math.PI/2-a1;
@@ -1723,6 +1730,9 @@ function ringUnder(root,t,s=1.25){const r=new THREE.Mesh(RING,ringMat(t));r.scal
 function teamify(r,t,shade=1){const c=new THREE.Color(teamC(t)).multiplyScalar(shade).getHex();r.core[0].material=M(c);for(const a of r.arms){const m=a.children.find(x=>x.material!==OUT);if(m){const sl=new THREE.Mesh(G.limb,M(c));sl.scale.set(1.08,.42,1.08);a.add(sl)}}ringUnder(r.root,t)}
 function dropVis(id){const V=VIS.get(id);if(!V)return;if(V.obj)scene.remove(V.obj);if(V.rig)killRig(V.rig);if(V.horse)killHorse(V.horse);if(V.lbl)V.lbl.remove();VIS.delete(id)}
 let camX=0,camZ=0;
+// a tool landing: yours always rings out; others nearby are quieter with distance, and a crowd never turns into a din
+let SNDB=0,SNDT=0;function rigContact(r){if(!MATCH||!r.root||!r.root.visible)return;const now=performance.now();if(now-SNDT>250){SNDT=now;SNDB=0}
+  if(r.me){toolSnd(ME.wsnd||r.toolId,1);return}if(SNDB>=2)return;const d=Math.hypot(r.root.position.x-ME.x,r.root.position.z-ME.z);if(d>26)return;SNDB++;toolSnd(r.toolId,.55*(1-d/26))}
 function drawUnits(dt){const R=VIEW*zoom*1.25+12;
   const IB=ME.in&&BLDS.get(ME.in);
   for(const u of UNITS.values()){const ins=((u.animF|0)&16)!==0;if(Math.abs(u.x-camX)>R*1.5||Math.abs(u.z-camZ)>R*1.3||(ins&&!(IB&&bContains(IB,u.x,u.z,.3)))){if(VIS.has(u.id))dropVis(u.id);continue}
@@ -1743,10 +1753,10 @@ function drawPlayers(dt){for(const P of PLAYERS.values()){const me=P.peer===MYPE
     if(V&&V.key!==key){killRig(V.rig);if(V.horse)killHorse(V.horse);if(V.lbl)V.lbl.remove();PVIS.delete(P.peer);V=null}
     if(!V){const fr=FD_ON&&fPlayerRig(P,me,tl);if(fr){V={key,rig:fr};if(P.mount)V.horse=fHorse('12',teamC(P.team),{coat:HORSEC[(P.hc|0)%HORSEC.length]})}else{V={key,rig:makeRig(ARMC[P.armr|0]||PLAYER_C,{hat:'crown',tool:tl?['','axe','pick','sickle'][tl]:(WPN[P.wpn|0]||WPN[0]).tool,cape:teamC(P.team)})};teamify(V.rig,P.team,1);if(P.sh){addShield(V.rig,teamC(P.team))}if(P.mount)V.horse=makeHorse(HORSEC[(P.hc|0)%HORSEC.length],{cloth:BARDC[P.mount-1]||teamC(P.team),mane:0x2e2622})}
       if(!me){V.lbl=document.createElement('div');V.lbl.className='lbl';V.lbl.style.background=TEAMS[P.team]?TEAMS[P.team].css:'#fff';V.lbl.style.color='#fff';V.lbl.textContent=P.name;$('#labels').appendChild(V.lbl)}
-      if(me&&!V.rig.fd){for(const m of V.rig.core){const x=new THREE.Mesh(m.geometry,XRAY);x.renderOrder=9;m.add(x)}}PVIS.set(P.peer,V)}
+      if(me&&!V.rig.fd){V.rig.xrs=[];for(const m of V.rig.core){const x=new THREE.Mesh(m.geometry,XRAY);x.renderOrder=9;x.visible=false;m.add(x);V.rig.xrs.push(x)}}PVIS.set(P.peer,V)}
     const vis=!P.spec&&!(me?ME.drive:P.drive)&&(!P.dead||Math.floor(performance.now()/120)%2===0)&&(me||!(P.in)||P.in===ME.in);V.rig.root.visible=vis;if(V.horse)V.horse.root.visible=vis;
-    const an=P.anim|0,spd=an&1?(P.sp||5):0;if(an&2&&!(V.la&2))V.rig.atk=.3;V.la=an;V.rig.work=an&4?1:0;if(me&&ME.hitT>0&&V.rig.hit<=0)V.rig.hit=.2;
-    V.rig.couch=!!(an&128);if(V.rig.fd){fAnim(V.rig,dt,P.mount?0:spd,P.mount?'ride':an&64?'block':an&32?'aim':null,{dead:P.dead});V.rig.root.position.set(P.x,P.mount?1.43:0,P.z);if(me)fXray(V.rig,P.x,P.z)}else{animRig(V.rig,dt,P.mount?0:spd,P.mount?'ride':P.dead?'lie':an&64?'block':an&32?'aim':null);V.rig.root.position.set(P.x,P.mount?.95:0,P.z)}V.rig.root.rotation.y=P.face||0;
+    const an=P.anim|0,spd=an&1?(P.sp||5):0;if(an&2&&!(V.la&2))V.rig.atk=.3;V.la=an;V.rig.work=an&4?1:0;if(me){V.rig.me=1;V.rig.wrate=ME.wrate||11}if(me&&ME.hitT>0&&V.rig.hit<=0)V.rig.hit=.2;
+    V.rig.couch=!!(an&128);if(V.rig.fd){fAnim(V.rig,dt,P.mount?0:spd,P.mount?'ride':an&64?'block':an&32?'aim':null,{dead:P.dead});V.rig.root.position.set(P.x,P.mount?1.43:0,P.z);if(me)fXray(V.rig,P.x,P.z)}else{animRig(V.rig,dt,P.mount?0:spd,P.mount?'ride':P.dead?'lie':an&64?'block':an&32?'aim':null);V.rig.root.position.set(P.x,P.mount?.95:0,P.z);if(me)fXray(V.rig,P.x,P.z)}V.rig.root.rotation.y=P.face||0;
     if(V.horse){V.horse.root.position.set(P.x,0,P.z);V.horse.root.rotation.y=P.hd!=null?P.hd:P.face||0;if(V.horse.fd)fAnimHorse(V.horse,dt,spd);else animHorse(V.horse,dt,spd)}
     if(V.lbl){const s=scr(P.x,3.6,P.z);V.lbl.style.display=s.on&&vis?'':'none';if(s.on){V.lbl.style.left=s.x+'px';V.lbl.style.top=s.y+'px'}}}
   for(const [k,V] of PVIS)if(!PLAYERS.has(k)){killRig(V.rig);if(V.horse)killHorse(V.horse);if(V.lbl)V.lbl.remove();PVIS.delete(k)}}
@@ -1773,7 +1783,7 @@ function drawBlds(dt,t){let fi=0,bi=0;const R=VIEW*zoom*1.3;
   for(;fi<FLAMES.length;fi++)FLAMES[fi].visible=false;
   // unit hp bars
   for(const u of UNITS.values()){const hp=u.mir?u.hpF:u.hp/u.max;if(hp>=.995||bi>=110)continue;if((u.animF&16)&&!(ME.in&&BLDS.get(ME.in)&&bContains(BLDS.get(ME.in),u.x,u.z,.3)))continue;if(Math.abs(u.x-camX)>R||Math.abs(u.z-camZ)>R*.8)continue;const s=scr(u.x,u.k===6||u.k===10?4:3,u.z);if(!s.on)continue;const b=bar(bi++,'');b.style.left=s.x+'px';b.style.top=s.y+'px';b.firstChild.style.width=Math.round(hp*100)+'%';b.firstChild.style.background=u.team<8?TEAMS[u.team].css:u.team===8?'#55505a':'#9aa3ad'}
-  for(const P of PLAYERS.values()){if(P.peer===MYPEER||P.dead||P.spec||P.hp>=P.max||(P.in&&P.in!==ME.in))continue;const s=scr(P.x,4.4,P.z);if(!s.on)continue;const b=bar(bi++,'');b.style.left=s.x+'px';b.style.top=s.y+'px';b.firstChild.style.width=Math.round(P.hp/P.max*100)+'%';b.firstChild.style.background=TEAMS[P.team]?TEAMS[P.team].css:'#d04a3a'}
+  for(const P of PLAYERS.values()){const mine=P.peer===MYPEER;if(P.dead||P.spec||(!mine&&P.hp>=P.max)||(P.in&&P.in!==ME.in)||(mine&&ME.in))continue;const s=scr(P.x,P.mount?5.1:3.8,P.z);if(!s.on)continue;const b=bar(bi++,mine?'me':'');b.style.left=s.x+'px';b.style.top=s.y+'px';b.firstChild.style.width=Math.round(P.hp/P.max*100)+'%';b.firstChild.style.background=TEAMS[P.team]?TEAMS[P.team].css:'#d04a3a'}
   for(let i=bi;i<BARS.length;i++)if(BARS[i])BARS[i].style.display='none';
   for(let i=ti;i<TAGS.length;i++)TAGS[i].style.display='none'}
 const TAGS=[];function tag(i){let t=TAGS[i];if(!t){t=document.createElement('div');t.className='btag';$('#labels').appendChild(t);TAGS[i]=t}t.style.display='';return t}
@@ -2157,7 +2167,7 @@ function fMerge(root){root.updateMatrixWorld(true);const groups=new Map();
   return root}
 // show the see-through lord only when a building stands between you and the camera
 const FRAY=new THREE.Raycaster(),FV=new THREE.Vector3();
-function fXray(r,x,z){const xr=r.model.userData.xr;if(!xr)return;r.xrT=(r.xrT||0)-1;if(r.xrT>0)return;r.xrT=6;const near=[];for(const B of BLDS.values()){if(Math.abs(B.x-x)<14&&Math.abs(B.z-z)<14){const g=BMESH.get(B.id);if(g)near.push(g)}}
+function fXray(r,x,z){const xs=r.xrs,xr=xs?{set visible(v){for(const m of xs)m.visible=v}}:r.model&&r.model.userData.xr;if(!xr)return;r.xrT=(r.xrT||0)-1;if(r.xrT>0)return;r.xrT=6;const near=[];for(const B of BLDS.values()){if(Math.abs(B.x-x)<14&&Math.abs(B.z-z)<14){const g=BMESH.get(B.id);if(g)near.push(g)}}
   if(!near.length){xr.visible=false;return}FV.set(x,1.3,z);FRAY.set(camera.position,FV.clone().sub(camera.position).normalize());const d=camera.position.distanceTo(FV);const h=FRAY.intersectObjects(near,true).find(i=>i.distance<d-.5);xr.visible=!!h}
 /* ---------- the original stickfigure, dressed in your Forge armour, helmets and weapons ---------- */
 // stickman torso space -> original body space (the original torso is a little wider and deeper)
@@ -2167,7 +2177,7 @@ const OG_BONES=new Set(['root','bip','pelvis','spine','spine1','chest','neck','h
 const OG_EDGE=/^(axe|pick|sickle|hammer|sword)/;
 // a held item, mounted like the original (blade edges lead the swing)
 function ogTool(r,id,tc){if(r.toolG){r.hand.remove(r.toolG);r.toolG=null}if(!id||!FD_ON||!FD.tools[id])return;const g=new THREE.Group();g.name='tool';g.rotation.x=/^bow/.test(id)?0:Math.PI/2;
-  const s=new THREE.Group();if(OG_EDGE.test(id))s.rotation.y=-Math.PI/2;s.add(fMerge(fBuild(FD.tools[id],tc)));g.add(s);r.hand.add(g);r.toolG=g;r.pole=/^(spear|lance)/.test(id);r.lanceT=/^lance/.test(id)}
+  const s=new THREE.Group();if(OG_EDGE.test(id))s.rotation.y=-Math.PI/2;s.add(fMerge(fBuild(FD.tools[id],tc)));g.add(s);r.hand.add(g);r.toolG=g;r.toolId=id;r.pole=/^(spear|lance)/.test(id);r.lanceT=/^lance/.test(id)}
 function ogShield(r,tc,star){const t=FD.tools[star?'shield_star':'shield'];if(!t||r.shield)return;const s=fBuild(t,tc);r.arms[1].add(s);r.shield=s}
 function ogHat(r,id,tc){const t=FD_ON&&FD.hats&&FD.hats[id];if(t)r.head.add(fBuild(t,tc))}
 function fOg(key,tc,o={}){const t=FD_ON&&FD.chars[key];if(!t)return null;const tree=o.noHorse?{...t,k:(t.k||[]).filter(c=>c.n!=='horse')}:t;
@@ -2250,6 +2260,8 @@ function nearest(){if(ME.dead||ME.spec)return null;const T=myT();if(ME.in){const
     if(B.team===MYTEAM||allied(MYTEAM,B.team)){if(enterable(B)&&doorNear(B,P.x,P.z))consider({k:'door',B},d,.2)}
     else if(hostile(MYTEAM,B.team)&&enterable(B)&&doorNear(B,P.x,P.z))consider({k:'force',B},d,0)});
   return best}
+// one work swing per click, timed so the head lands before the next click can start another
+function workSwing(snd){ME.wsnd=snd;ME.wrate=Math.max(11,(1.5*Math.PI-.2)/Math.max(.2,ME.atkCd-.08));ME.workT=(1.5*Math.PI-.2)/ME.wrate+.05}
 function workTarget(){ // what a click would do, aimed at the mouse
   if(ME.dead||ME.spec)return null;const R=ME.mount?2.8:2.3,mx=mouse.gx,mz=mouse.gz;let best=null,bs=1e9;
   const cand=(o,d,dm)=>{if(d>R)return;const s=dm+d*.3;if(s<bs){bs=s;best=o}};
@@ -2326,10 +2338,10 @@ function primary(fresh){if(ME.dead||ME.spec||ME.atkCd>0||GHOST||panelOpen()||map
   if(near.length||!w0||w0.k==='smash'){ME.atkCd=W.cd;ME.atkT=W.slam?.75:.3;ME.swing={t:W.slam?.55:.15,W,dmg:W.dmg*LORD*(ME.mount?1.3:1)*(ME.edge?1.4:1)*rnd(.9,1.1),smash:w0&&w0.k==='smash'?w0.B:null};if(W.slam){ME.slowT=TIME+.9;tone(110,.25,'sawtooth',.03,-40)}else tone(220,.05,'triangle',.02,-80);return}
   const w=workTarget();
   if(w&&w.k==='node'){if(packN()>=packCap()){toast('Your pack is full. Drop it at your banner or a storehouse.','bad');ME.atkCd=.6;return}const tool=w.tp==='tree'?'axe':w.tp==='bush'?null:'pick',TL=tool?((ME.tools||{})[tool]||0):0;ME.tl=tool==='axe'?1:tool==='pick'?2:0;ME.tlT=TIME+1.6;
-    ME.atkCd=.55*(NT[w.tp].slow||1)*[1,.75,.6,.5][TL];ME.workT=.35;ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const r=NT[w.tp].res;const amt=Math.max(1,Math.min(TL>=3?3:TL>=1?2:1,packCap()-packN()));ME.pack[r]=(ME.pack[r]||0)+amt;act({k:'g',n:w.n});
-    if(!IS_HOST){NHP[w.n]=Math.max(0,NHP[w.n]-1);if(NHP[w.n]<=0)setNodeVis(w.n,false)}sfx.chop();pop3(ME.x,ME.z,'+'+amt+' '+r);return}
-  if(w&&w.k==='crop'){ME.atkCd=.5;ME.workT=.35;ME.tl=3;ME.tlT=TIME+1.6;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=packCap()){toast('Your pack is full.','bad');return}act({k:'harv',id:w.B.id,i:w.i});if(!IS_HOST)cropOf(w.B)[w.i]=TIME;sfx.chop();pop3(p.x,p.z,'+3 food');return}
-  if(w&&w.k==='hammer'){ME.atkCd=.5;ME.workT=.35;ME.face=Math.atan2(w.B.x-ME.x,w.B.z-ME.z);act({k:'hm',id:w.B.id});sfx.build();return}
+    ME.atkCd=.55*(NT[w.tp].slow||1)*[1,.75,.6,.5][TL];workSwing(tool||'bag');ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const r=NT[w.tp].res;const amt=Math.max(1,Math.min(TL>=3?3:TL>=1?2:1,packCap()-packN()));ME.pack[r]=(ME.pack[r]||0)+amt;act({k:'g',n:w.n});
+    if(!IS_HOST){NHP[w.n]=Math.max(0,NHP[w.n]-1);if(NHP[w.n]<=0)setNodeVis(w.n,false)}pop3(ME.x,ME.z,'+'+amt+' '+r);return}
+  if(w&&w.k==='crop'){ME.atkCd=.5;workSwing('sickle');ME.tl=3;ME.tlT=TIME+1.6;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=packCap()){toast('Your pack is full.','bad');return}act({k:'harv',id:w.B.id,i:w.i});if(!IS_HOST)cropOf(w.B)[w.i]=TIME;pop3(p.x,p.z,'+3 food');return}
+  if(w&&w.k==='hammer'){ME.atkCd=.5;workSwing('hammer');ME.face=Math.atan2(w.B.x-ME.x,w.B.z-ME.z);act({k:'hm',id:w.B.id});return}
 }
 function meleeFoes(r,minDot){const fx=Math.sin(ME.face),fz=Math.cos(ME.face),out=[];
   const chk=(x,z,rad,o)=>{const dx=x-ME.x,dz=z-ME.z,d=Math.hypot(dx,dz);if(d>r+rad)return;if(d>.6&&(dx*fx+dz*fz)/d<minDot)return;out.push({o,d})};
