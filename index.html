@@ -350,7 +350,7 @@ function animRig(r,dt,spd,mode){
   else if(r.couch)a0=-.08;
   if(r.work>0){const R=r.wrate||11;if(!r.wOn){r.wOn=1;r.wp=.2}const p0=r.wp;r.wp+=dt*R;const L=1.5*Math.PI,T=2*Math.PI;if(Math.floor((r.wp-L)/T)>Math.floor((p0-L)/T)&&typeof rigContact==='function')rigContact(r);a0=-1.4-Math.sin(r.wp)*.9;a1=-.4}else{if(r.wOn&&r.wp>2.8&&r.wp<1.5*Math.PI&&typeof rigContact==='function')rigContact(r);r.wOn=0}
   r.arms[0].position.z=r.arms[0].userData.z0??(r.arms[0].userData.z0=r.arms[0].position.z);
-  if(r.atk>0){r.atk=Math.max(0,r.atk-dt);const k=1-r.atk/.3;if(r.pole){const th=Math.sin(Math.min(1,k*1.2)*Math.PI);a0=-1.25-th*.3;r.arms[0].position.z+=th*.45}else a0=-2.8*Math.sin(Math.min(1,k*1.15)*Math.PI)}
+  if(r.atk>0){r.atk=Math.max(0,r.atk-dt*(r.atkS||1));const k=1-r.atk/.3;if(r.pole){const th=Math.sin(Math.min(1,k*1.2)*Math.PI);a0=-1.25-th*.3;r.arms[0].position.z+=th*.45}else a0=-2.8*Math.sin(Math.min(1,k*1.15)*Math.PI)}
   r.arms[0].rotation.x=a0;r.arms[1].rotation.x=a1;r.arms[1].rotation.z=mode==='block'?-.55:mode==='wave'?.5+Math.sin(r.t*10)*.35:0;if(r.shield)r.shield.rotation.x=Math.PI/2-a1;
   if(r.hit>0){r.hit=Math.max(0,r.hit-dt);r.body.rotation.z=Math.sin(r.hit*50)*.16}else r.body.rotation.z=0}
 function killRig(r){if(r&&r.root&&r.root.parent)r.root.parent.remove(r.root)}
@@ -1732,7 +1732,7 @@ function dropVis(id){const V=VIS.get(id);if(!V)return;if(V.obj)scene.remove(V.ob
 let camX=0,camZ=0;
 // a tool landing: yours always rings out; others nearby are quieter with distance, and a crowd never turns into a din
 let SNDB=0,SNDT=0;function rigContact(r){if(!MATCH||!r.root||!r.root.visible)return;const now=performance.now();if(now-SNDT>250){SNDT=now;SNDB=0}
-  if(r.me){toolSnd(ME.wsnd||r.toolId,1);return}if(SNDB>=2)return;const d=Math.hypot(r.root.position.x-ME.x,r.root.position.z-ME.z);if(d>26)return;SNDB++;toolSnd(r.toolId,.55*(1-d/26))}
+  if(r.me){if(ME.wpend)doWorkLand();toolSnd(ME.wsnd||r.toolId,1);return}if(SNDB>=2)return;const d=Math.hypot(r.root.position.x-ME.x,r.root.position.z-ME.z);if(d>26)return;SNDB++;toolSnd(r.toolId,.55*(1-d/26))}
 function drawUnits(dt){const R=VIEW*zoom*1.25+12;
   const IB=ME.in&&BLDS.get(ME.in);
   for(const u of UNITS.values()){const ins=((u.animF|0)&16)!==0;if(Math.abs(u.x-camX)>R*1.5||Math.abs(u.z-camZ)>R*1.3||(ins&&!(IB&&bContains(IB,u.x,u.z,.3)))){if(VIS.has(u.id))dropVis(u.id);continue}
@@ -1755,7 +1755,7 @@ function drawPlayers(dt){for(const P of PLAYERS.values()){const me=P.peer===MYPE
       if(!me){V.lbl=document.createElement('div');V.lbl.className='lbl';V.lbl.style.background=TEAMS[P.team]?TEAMS[P.team].css:'#fff';V.lbl.style.color='#fff';V.lbl.textContent=P.name;$('#labels').appendChild(V.lbl)}
       if(me&&!V.rig.fd){V.rig.xrs=[];for(const m of V.rig.core){const x=new THREE.Mesh(m.geometry,XRAY);x.renderOrder=9;x.visible=false;m.add(x);V.rig.xrs.push(x)}}PVIS.set(P.peer,V)}
     const vis=!P.spec&&!(me?ME.drive:P.drive)&&(!P.dead||Math.floor(performance.now()/120)%2===0)&&(me||!(P.in)||P.in===ME.in);V.rig.root.visible=vis;if(V.horse)V.horse.root.visible=vis;
-    const an=P.anim|0,spd=an&1?(P.sp||5):0;if(an&2&&!(V.la&2))V.rig.atk=.3;V.la=an;V.rig.work=an&4?1:0;if(me){V.rig.me=1;V.rig.wrate=ME.wrate||11}if(me&&ME.hitT>0&&V.rig.hit<=0)V.rig.hit=.2;
+    const an=P.anim|0,spd=an&1?(P.sp||5):0;if(an&2&&!(V.la&2))V.rig.atk=.3;V.la=an;V.rig.work=an&4?1:0;if(me){V.rig.me=1;V.rig.wrate=ME.wrate||11;V.rig.atkS=WPN[ME.wpn]&&WPN[ME.wpn].slam?.5:1}if(me&&ME.hitT>0&&V.rig.hit<=0)V.rig.hit=.2;
     V.rig.couch=!!(an&128);if(V.rig.fd){fAnim(V.rig,dt,P.mount?0:spd,P.mount?'ride':an&64?'block':an&32?'aim':null,{dead:P.dead});V.rig.root.position.set(P.x,P.mount?1.43:0,P.z);if(me)fXray(V.rig,P.x,P.z)}else{animRig(V.rig,dt,P.mount?0:spd,P.mount?'ride':P.dead?'lie':an&64?'block':an&32?'aim':null);V.rig.root.position.set(P.x,P.mount?.95:0,P.z);if(me)fXray(V.rig,P.x,P.z)}V.rig.root.rotation.y=P.face||0;
     if(V.horse){V.horse.root.position.set(P.x,0,P.z);V.horse.root.rotation.y=P.hd!=null?P.hd:P.face||0;if(V.horse.fd)fAnimHorse(V.horse,dt,spd);else animHorse(V.horse,dt,spd)}
     if(V.lbl){const s=scr(P.x,3.6,P.z);V.lbl.style.display=s.on&&vis?'':'none';if(s.on){V.lbl.style.left=s.x+'px';V.lbl.style.top=s.y+'px'}}}
@@ -2261,6 +2261,8 @@ function nearest(){if(ME.dead||ME.spec)return null;const T=myT();if(ME.in){const
     else if(hostile(MYTEAM,B.team)&&enterable(B)&&doorNear(B,P.x,P.z))consider({k:'force',B},d,0)});
   return best}
 // one work swing per click, timed so the head lands before the next click can start another
+function workLand(fn){ME.wpend=fn;ME.wpendT=TIME+(1.5*Math.PI-.2)/ME.wrate+.3}
+function doWorkLand(){const f=ME.wpend;ME.wpend=null;if(f&&!ME.dead&&MATCH)f()}
 function workSwing(snd){ME.wsnd=snd;ME.wrate=Math.max(11,(1.5*Math.PI-.2)/Math.max(.2,ME.atkCd-.08));ME.workT=(1.5*Math.PI-.2)/ME.wrate+.05}
 function workTarget(){ // what a click would do, aimed at the mouse
   if(ME.dead||ME.spec)return null;const R=ME.mount?2.8:2.3,mx=mouse.gx,mz=mouse.gz;let best=null,bs=1e9;
@@ -2335,13 +2337,14 @@ function primary(fresh){if(ME.dead||ME.spec||ME.atkCd>0||GHOST||panelOpen()||map
   if(W.ranged){if(ME.in){toast('No room to draw a bow in here.','bad');ME.atkCd=.6;return}if(ME.arrows<=0){toast('Out of arrows — make more at a Barracks or Smithy, or press Q for another weapon.','bad');ME.atkCd=.8;return}quickShot(W);return}
   // swing: work (chop/build/harvest) when no enemy is close in front, otherwise a real swing that has to connect
   const reach=W.reach+(ME.mount?.5:0);const near=meleeFoes(reach+1.2,.15);const w0=workTarget();
-  if(near.length||!w0||w0.k==='smash'){ME.atkCd=W.cd;ME.atkT=W.slam?.75:.3;ME.swing={t:W.slam?.55:.15,W,dmg:W.dmg*LORD*(ME.mount?1.3:1)*(ME.edge?1.4:1)*rnd(.9,1.1),smash:w0&&w0.k==='smash'?w0.B:null};if(W.slam){ME.slowT=TIME+.9;tone(110,.25,'sawtooth',.03,-40)}else tone(220,.05,'triangle',.02,-80);return}
+  if(near.length||!w0||w0.k==='smash'){ME.atkCd=W.cd;ME.atkT=W.slam?.75:.3;ME.swing={t:W.slam?.52:.26,W,dmg:W.dmg*LORD*(ME.mount?1.3:1)*(ME.edge?1.4:1)*rnd(.9,1.1),smash:w0&&w0.k==='smash'?w0.B:null};if(W.slam){ME.slowT=TIME+.9;tone(110,.25,'sawtooth',.03,-40)}else tone(220,.05,'triangle',.02,-80);return}
   const w=workTarget();
   if(w&&w.k==='node'){if(packN()>=packCap()){toast('Your pack is full. Drop it at your banner or a storehouse.','bad');ME.atkCd=.6;return}const tool=w.tp==='tree'?'axe':w.tp==='bush'?null:'pick',TL=tool?((ME.tools||{})[tool]||0):0;ME.tl=tool==='axe'?1:tool==='pick'?2:0;ME.tlT=TIME+1.6;
-    ME.atkCd=.55*(NT[w.tp].slow||1)*[1,.75,.6,.5][TL];workSwing(tool||'bag');ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const r=NT[w.tp].res;const amt=Math.max(1,Math.min(TL>=3?3:TL>=1?2:1,packCap()-packN()));ME.pack[r]=(ME.pack[r]||0)+amt;act({k:'g',n:w.n});
-    if(!IS_HOST){NHP[w.n]=Math.max(0,NHP[w.n]-1);if(NHP[w.n]<=0)setNodeVis(w.n,false)}pop3(ME.x,ME.z,'+'+amt+' '+r);return}
-  if(w&&w.k==='crop'){ME.atkCd=.5;workSwing('sickle');ME.tl=3;ME.tlT=TIME+1.6;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=packCap()){toast('Your pack is full.','bad');return}act({k:'harv',id:w.B.id,i:w.i});if(!IS_HOST)cropOf(w.B)[w.i]=TIME;pop3(p.x,p.z,'+3 food');return}
-  if(w&&w.k==='hammer'){ME.atkCd=.5;workSwing('hammer');ME.face=Math.atan2(w.B.x-ME.x,w.B.z-ME.z);act({k:'hm',id:w.B.id});return}
+    ME.atkCd=.55*(NT[w.tp].slow||1)*[1,.75,.6,.5][TL];workSwing(tool||'bag');ME.face=Math.atan2(NX[w.n]-ME.x,NZ[w.n]-ME.z);const n=w.n;
+    workLand(()=>{if(NHP[n]<=0)return;const r=NT[w.tp].res;const amt=Math.max(0,Math.min(TL>=3?3:TL>=1?2:1,packCap()-packN()));if(!amt)return;ME.pack[r]=(ME.pack[r]||0)+amt;act({k:'g',n});
+      if(!IS_HOST){NHP[n]=Math.max(0,NHP[n]-1);if(NHP[n]<=0)setNodeVis(n,false)}pop3(ME.x,ME.z,'+'+amt+' '+r)});return}
+  if(w&&w.k==='crop'){ME.atkCd=.5;workSwing('sickle');ME.tl=3;ME.tlT=TIME+1.6;const p=cropPos(w.B,w.i);ME.face=Math.atan2(p.x-ME.x,p.z-ME.z);if(!w.ripe){toast('Not ripe yet.');return}if(packN()>=packCap()){toast('Your pack is full.','bad');return}const B=w.B,i=w.i;workLand(()=>{if(!BLDS.has(B.id)||packN()>=packCap())return;act({k:'harv',id:B.id,i});if(!IS_HOST)cropOf(B)[i]=TIME;pop3(p.x,p.z,'+3 food')});return}
+  if(w&&w.k==='hammer'){ME.atkCd=.5;workSwing('hammer');ME.face=Math.atan2(w.B.x-ME.x,w.B.z-ME.z);const B=w.B;workLand(()=>{if(BLDS.has(B.id))act({k:'hm',id:B.id})});return}
 }
 function meleeFoes(r,minDot){const fx=Math.sin(ME.face),fz=Math.cos(ME.face),out=[];
   const chk=(x,z,rad,o)=>{const dx=x-ME.x,dz=z-ME.z,d=Math.hypot(dx,dz);if(d>r+rad)return;if(d>.6&&(dx*fx+dz*fz)/d<minDot)return;out.push({o,d})};
@@ -2430,7 +2433,7 @@ function updMe(dt){if(ME.in&&!BLDS.has(ME.in))ME.in=0;if(ME.tl&&TIME>(ME.tlT||0)
   const couch=ME.mount&&WPN[ME.wpn].id==='lance'&&!ME.dead&&!ME.block&&holdAtk()&&!GHOST&&!panelOpen()&&!mapOpen();if(couch){anim|=128;ME.face=ME.hd;lanceHits();if(!ME.couchTold){ME.couchTold=1;toast('Lance lowered. Gallop (Shift + W) into them: the faster you go, the harder it hits. Let go to raise it.')}}
   ME.couchV=couch?Math.max(0,ME.hv||0):0;
   if(ME.atkT>0)anim|=2;if(ME.workT>0)anim|=4;if(ME.block)anim|=64;if(WPN[ME.wpn].ranged&&ME.atkT>0)anim|=32;
-  if(ME.swing&&(ME.swing.t-=dt)<=0)resolveMySwing();updMyArrows(dt);updJav(dt);
+  if(ME.swing&&(ME.swing.t-=dt)<=0)resolveMySwing();if(ME.wpend&&TIME>ME.wpendT)doWorkLand();updMyArrows(dt);updJav(dt);
   if(ME.chestT>0){const C=CHESTS.find(c=>c.id===ME.chestId);if(!C||Math.hypot(C.x-ME.x,C.z-ME.z)>3.2){ME.chestT=0}else{ME.chestT-=dt;anim|=4;if(ME.chestT<=0){act({k:'chest',id:C.id});sfx.coin()}}}
   if(mouse.down&&!TOUCH)primary();else if(keys[' ']&&!GHOST&&!panelOpen()&&!mapOpen())primary();
   if(ME.mount&&TOUCH===false&&kbAim()&&!couch)ME.face=lerpA(ME.face,ME.hd,Math.min(1,dt*6));
